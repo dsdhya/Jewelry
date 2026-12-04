@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -39,6 +40,11 @@ public class GlobalExceptionHandler {
                 .map(err -> err.getDefaultMessage())
                 .toList();
         return build(HttpStatus.BAD_REQUEST, messages);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
+        return build(HttpStatus.FORBIDDEN, List.of(e.getMessage()));
     }
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, List<String> messages) {
