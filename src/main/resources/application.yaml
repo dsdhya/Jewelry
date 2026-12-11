@@ -35,6 +35,17 @@ server:
       cookie:
         same-site: none
         secure: true
+# логи пишутся в консоль и в файл logs/jewelry.log (ротация по 10 МБ, хранится 7 файлов)
+logging:
+  file:
+    name: logs/jewelry.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7
+  level:
+    root: INFO
+    ru.university.jewelry: INFO
 app:
   storage:
     root-dir: ${STORAGE_ROOT:./storage}

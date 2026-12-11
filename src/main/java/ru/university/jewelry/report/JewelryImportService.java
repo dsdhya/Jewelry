@@ -16,12 +16,20 @@ import ru.university.jewelry.dto.CsvImportResult;
 import ru.university.jewelry.dto.CsvImportRowError;
 import ru.university.jewelry.exception.InvalidFileException;
 import ru.university.jewelry.model.MetalType;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class JewelryImportService {
     private final JewelryRowImporter importer;
 
+    // после импорта сбрасываем кэш каталога и категорий (могли появиться новые)
+    @Caching(evict = {
+            @CacheEvict(value = "jewelry", allEntries = true),
+            @CacheEvict(value = "categories", allEntries = true) })
     public CsvImportResult importCsv(InputStream inputStream) {
         List<CsvImportRowError> errors = new ArrayList<>();
         int total = 0;
@@ -54,12 +62,15 @@ public class JewelryImportService {
                             Integer.parseInt(parts[7].trim()));
                     imported++;
                 } catch (Exception rowException) {
+                    log.warn("Импорт CSV: строка {} пропущена - {}", lineNumber, rowException.getMessage());
                     errors.add(new CsvImportRowError(lineNumber, line, rowException.getMessage()));
                 }
             }
         } catch (IOException e) {
+            log.error("Не удалось прочитать CSV-файл", e);
             throw new InvalidFileException("Не удалось прочитать CSV-файл: " + e.getMessage());
         }
+        log.info("Импорт CSV завершён: всего {}, загружено {}, ошибок {}", total, imported, total - imported);
         return new CsvImportResult(total, imported, total - imported, errors);
     }
 }

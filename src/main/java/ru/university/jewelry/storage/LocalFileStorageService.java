@@ -9,9 +9,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import ru.university.jewelry.config.StorageProperties;
 import ru.university.jewelry.exception.InvalidFileException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class LocalFileStorageService implements StorageService {
@@ -31,8 +33,11 @@ public class LocalFileStorageService implements StorageService {
             String fileName = UUID.randomUUID() + extension;
             Path targetFile = targetDir.resolve(fileName);
             Files.write(targetFile, content);
+            log.info("Сохранён файл {} ({} байт, исходное имя {})", targetFile, content.length,
+                    file.getOriginalFilename());
             return "/" + subDirectory + "/" + fileName;
         } catch (IOException e) {
+            log.error("Не удалось сохранить файл {}", file.getOriginalFilename(), e);
             throw new InvalidFileException("Не удалось сохранить файл: " + e.getMessage());
         }
     }

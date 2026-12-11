@@ -4,8 +4,10 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
+import lombok.extern.slf4j.Slf4j;
 import ru.university.jewelry.exception.InvalidFileException;
 
+@Slf4j
 @Component
 public class FileSignatureValidator {
     private static final Map<String, byte[]> SIGNATURES = Map.of(
@@ -18,6 +20,7 @@ public class FileSignatureValidator {
         }
         boolean ok = SIGNATURES.values().stream().anyMatch(sig -> startsWith(content, sig));
         if (!ok) {
+            log.warn("Отклонён файл: сигнатура не совпадает с JPEG/PNG");
             throw new InvalidFileException("Не разрешенный тип файла");
         }
     }

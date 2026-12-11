@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import ru.university.jewelry.dto.JewelryFilter;
 import ru.university.jewelry.dto.JewelryRequest;
 import ru.university.jewelry.dto.JewelryResponse;
@@ -20,6 +21,7 @@ import ru.university.jewelry.repository.JewelryRepository;
 import ru.university.jewelry.repository.spec.JewelrySpecifications;
 import ru.university.jewelry.storage.StorageService;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class JewelryService {
@@ -30,6 +32,7 @@ public class JewelryService {
 
     @Cacheable("jewelry")
     public Page<JewelryResponse> findAll(JewelryFilter filter, Pageable pageable) {
+        log.debug("Поиск изделий в БД: фильтр {}, страница {}", filter, pageable);
         return repository.findAll(JewelrySpecifications.withFilter(filter.categoryId(),
                 filter.metal(), filter.hallmark(), filter.size(), filter.minPrice(), filter.maxPrice()), pageable)
                 .map(this::toResponse);
@@ -47,7 +50,9 @@ public class JewelryService {
         }
         Jewelry jewelry = new Jewelry();
         fillFromRequest(jewelry, request);
-        return toResponse(repository.save(jewelry));
+        Jewelry saved = repository.save(jewelry);
+        log.info("Создано изделие id={} арт.{} «{}»", saved.getId(), saved.getArticle(), saved.getName());
+        return toResponse(saved);
     }
 
     @CacheEvict(value = "jewelry", allEntries = true)
@@ -57,6 +62,7 @@ public class JewelryService {
             throw new BusinessException("Изделие с артикулом " + request.article() + " уже есть");
         }
         fillFromRequest(jewelry, request);
+        log.info("Изделие id={} обновлено: цена {}, остаток {}", id, request.price(), request.stockQuantity());
         return toResponse(repository.save(jewelry));
     }
 
@@ -65,6 +71,7 @@ public class JewelryService {
         Jewelry jewelry = getEntity(id);
         jewelry.setStatus(JewelryStatus.DISCONTINUED);
         repository.save(jewelry);
+        log.info("Изделие id={} снято с продажи (DISCONTINUED)", id);
     }
 
     @Transactional
@@ -73,6 +80,7 @@ public class JewelryService {
         Jewelry jewelry = getEntity(id);
         String url = storageService.store("jewelry-photos", file);
         jewelry.setPhotoUrl(url);
+        log.info("К изделию id={} загружено фото {}", id, url);
         return url;
     }
 
@@ -87,6 +95,8 @@ public class JewelryService {
         jewelry.setStockQuantity(jewelry.getStockQuantity() + delta);
         refreshStatus(jewelry);
         repository.save(jewelry);
+        log.info("Остаток изделия id={} изменён на {}: теперь {} шт., статус {}",
+                jewelry.getId(), delta, jewelry.getStockQuantity(), jewelry.getStatus());
     }
 
     private void fillFromRequest(Jewelry jewelry, JewelryRequest request) {
