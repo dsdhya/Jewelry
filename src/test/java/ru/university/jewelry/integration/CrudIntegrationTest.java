@@ -1,0 +1,233 @@
+package ru.university.jewelry.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+
+import ru.university.jewelry.model.Category;
+import ru.university.jewelry.model.Jewelry;
+import ru.university.jewelry.model.JewelryStatus;
+import ru.university.jewelry.model.MetalType;
+import ru.university.jewelry.repository.CategoryRepository;
+import ru.university.jewelry.repository.JewelryRepository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+// CRUD для категорий, прав, ролей, пользователей и заказов через реальный HTTP-слой и БД H2
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:crudtestdb;DB_CLOSE_DELAY=-1",
+        "app.storage.root-dir=${java.io.tmpdir}/jewelry-crud-test-storage"
+})
+@ActiveProfiles("test")
+@Transactional
+class CrudIntegrationTest {
+
+    private static final String[] ADMIN_AUTHORITIES = {
+            "JEWELRY:READ", "JEWELRY:WRITE", "JEWELRY:DELETE",
+            "CATEGORY:READ", "CATEGORY:WRITE", "CATEGORY:DELETE",
+            "ORDER:READ", "ORDER:WRITE", "ORDER:DELETE",
+            "USER:READ", "USER:WRITE", "USER:DELETE",
+            "ROLE:READ", "ROLE:WRITE", "ROLE:DELETE",
+            "REPORT:READ" };
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        // все запросы теста выполняются от имени администратора со всеми правами
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .defaultRequest(get("/").with(user("admin").authorities(
+                        java.util.Arrays.stream(ADMIN_AUTHORITIES).map(SimpleGrantedAuthority::new).toList())))
+                .build();
+    }
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
+    private JewelryRepository jewelryRepository;
+
+    private long idOf(String json) {
+        return objectMapper.readTree(json).get("id").asLong();
+    }
+
+    @Test
+    @DisplayName("Категории: создание -> чтение -> изменение -> удаление")
+    void categoryCrud() throws Exception {
+        String created = mockMvc.perform(post("/api/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Браслеты\",\"description\":\"Наручные украшения\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Браслеты"))
+                .andReturn().getResponse().getContentAsString();
+        long id = idOf(created);
+
+        // дубликат названия
+        mockMvc.perform(post("/api/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Браслеты\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/categories/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Наручные украшения"));
+
+        mockMvc.perform(put("/api/categories/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Браслеты и цепи\",\"description\":\"обновлено\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Браслеты и цепи"));
+
+        mockMvc.perform(delete("/api/categories/{id}", id))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/categories/{id}", id))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Категорию с изделиями удалить нельзя")
+    void categoryWithJewelry_CannotBeDeleted() throws Exception {
+        Category category = categoryRepository.save(Category.builder().name("Кольца").build());
+        jewelryRepository.save(sampleJewelry(category, "R-585-1001", 3));
+
+        mockMvc.perform(delete("/api/categories/{id}", category.getId()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Права и роли: CRUD и защита от удаления используемых")
+    void permissionAndRoleCrud() throws Exception {
+        long permissionId = idOf(mockMvc.perform(post("/api/permissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"permission\":\"Gift\",\"operation\":\"Read\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authority").value("GIFT:READ"))
+                .andReturn().getResponse().getContentAsString());
+
+        mockMvc.perform(put("/api/permissions/{id}", permissionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"permission\":\"gift\",\"operation\":\"write\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authority").value("GIFT:WRITE"));
+
+        long roleId = idOf(mockMvc.perform(post("/api/roles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"florist\",\"permissionIds\":[" + permissionId + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("FLORIST"))
+                .andExpect(jsonPath("$.permissions[0].authority").value("GIFT:WRITE"))
+                .andReturn().getResponse().getContentAsString());
+
+        // право назначено роли - удалить нельзя
+        mockMvc.perform(delete("/api/permissions/{id}", permissionId))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/api/roles/{id}", roleId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"florist\",\"permissionIds\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions.length()").value(0));
+
+        mockMvc.perform(get("/api/roles/{id}", roleId)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/roles/{id}", roleId)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/permissions/{id}", permissionId)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/permissions/{id}", permissionId)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Пользователи и заказы: полный CRUD")
+    void userAndOrderCrud() throws Exception {
+        Category category = categoryRepository.save(Category.builder().name("Серьги").build());
+        Jewelry jewelry = jewelryRepository.save(sampleJewelry(category, "E-585-2001", 5));
+
+        long userId = idOf(mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Петров Иван\",\"email\":\"ivan@example.com\",\"phone\":\"+79991234567\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("ivan@example.com"))
+                .andReturn().getResponse().getContentAsString());
+
+        mockMvc.perform(get("/api/users")).andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/users/{id}", userId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Петров Иван Иванович\",\"email\":\"ivan@example.com\",\"enabled\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Петров Иван Иванович"))
+                .andExpect(jsonPath("$.enabled").value(false));
+
+        String orderJson = mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + userId + ",\"deliveryAddress\":\"Казань\","
+                                + "\"items\":[{\"jewelryId\":" + jewelry.getId() + ",\"quantity\":2}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NEW"))
+                .andReturn().getResponse().getContentAsString();
+        long orderId = idOf(orderJson);
+        assertThat(jewelryRepository.findById(jewelry.getId()).orElseThrow().getStockQuantity()).isEqualTo(3);
+
+        mockMvc.perform(get("/api/orders/{id}", orderId)).andExpect(status().isOk());
+        JsonNode all = objectMapper.readTree(mockMvc.perform(get("/api/orders"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(all.size()).isEqualTo(1);
+
+        mockMvc.perform(put("/api/orders/{id}", orderId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deliveryAddress\":\"Казань, ул. Баумана, 1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deliveryAddress").value("Казань, ул. Баумана, 1"));
+
+        // у пользователя есть заказ - удалить нельзя
+        mockMvc.perform(delete("/api/users/{id}", userId)).andExpect(status().isBadRequest());
+
+        // удаление нового заказа возвращает товар на склад
+        mockMvc.perform(delete("/api/orders/{id}", orderId)).andExpect(status().isNoContent());
+        assertThat(jewelryRepository.findById(jewelry.getId()).orElseThrow().getStockQuantity()).isEqualTo(5);
+
+        mockMvc.perform(delete("/api/users/{id}", userId)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/users/{id}", userId)).andExpect(status().isNotFound());
+    }
+
+    private Jewelry sampleJewelry(Category category, String article, int stock) {
+        return Jewelry.builder()
+                .article(article)
+                .name("Тестовое изделие " + article)
+                .category(category)
+                .metal(MetalType.GOLD)
+                .hallmark(585)
+                .weightGrams(new BigDecimal("2.00"))
+                .price(new BigDecimal("10000.00"))
+                .stockQuantity(stock)
+                .status(JewelryStatus.AVAILABLE)
+                .build();
+    }
+}

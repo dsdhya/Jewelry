@@ -2,7 +2,6 @@ package ru.university.jewelry.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,7 +19,6 @@ import lombok.RequiredArgsConstructor;
 import ru.university.jewelry.dto.ChangePasswordRequest;
 import ru.university.jewelry.dto.LoginRequest;
 import ru.university.jewelry.dto.LoginResponse;
-import ru.university.jewelry.dto.UserDto;
 import ru.university.jewelry.dto.UserLoggedDto;
 import ru.university.jewelry.exception.UnauthorizedException;
 import ru.university.jewelry.service.AuthService;
@@ -33,7 +31,6 @@ import ru.university.jewelry.service.UserService;
 public class AuthenticationController {
     private final AuthService authService;
     private final UserService userService;
-    private final PasswordEncoder passwordEncoder;
 
     @Operation(summary = "Логин пользователя", description = "Аутентификация по логину и паролю. "
             + "Access- и refresh-токены приходят в HttpOnly-cookies, в БД сохраняется только хэш refresh-токена.")
@@ -74,19 +71,13 @@ public class AuthenticationController {
         return ResponseEntity.ok(authService.getUserLoggedInfo());
     }
 
-    @PreAuthorize("hasAuthority('JEWELRY:READ')")
+    @Operation(summary = "Смена пароля текущего пользователя")
+    @ApiResponse(responseCode = "200", description = "Пароль изменён")
+    @ApiResponse(responseCode = "400", description = "Неверный текущий пароль или пароли не совпадают")
+    @PreAuthorize("isAuthenticated()")
     @PutMapping("/change_password")
     public ResponseEntity<String> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
-        if (!request.confirmPassword().equals(request.newPassword())) {
-            return ResponseEntity.badRequest().build();
-        }
-        UserDto user = userService.getUser(authService.getUserLoggedInfo().username());
-        if (passwordEncoder.matches(request.currentPassword(), user.password())) {
-            userService.updateUser(user.id(),
-                    new UserDto(user.id(), user.username(),
-                            request.newPassword(), user.role(), user.permissions()));
-            return ResponseEntity.ok("пароль успешно изменен");
-        }
-        return ResponseEntity.notFound().build();
+        userService.changePassword(authService.getUserLoggedInfo().username(), request);
+        return ResponseEntity.ok("пароль успешно изменен");
     }
 }

@@ -12,5 +12,6 @@ public interface JewelryRepository extends JpaRepository<Jewelry, Long>,
 JpaSpecificationExecutor<Jewelry> {
 
     boolean existsByArticle(String article);
+    boolean existsByCategoryId(Long categoryId);
     List<Jewelry> findByStatusNotOrderById(JewelryStatus status);
 }
