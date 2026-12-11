@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,8 +30,11 @@ import ru.university.jewelry.model.Category;
 import ru.university.jewelry.model.Jewelry;
 import ru.university.jewelry.model.JewelryStatus;
 import ru.university.jewelry.model.MetalType;
+import ru.university.jewelry.model.OrderStatus;
 import ru.university.jewelry.repository.CategoryRepository;
 import ru.university.jewelry.repository.JewelryRepository;
+import ru.university.jewelry.repository.OrderRepository;
+import ru.university.jewelry.service.OrderService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -75,6 +79,12 @@ class CrudIntegrationTest {
 
     @Autowired
     private JewelryRepository jewelryRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderService orderService;
 
     private long idOf(String json) {
         return objectMapper.readTree(json).get("id").asLong();
@@ -430,6 +440,53 @@ class CrudIntegrationTest {
                         .content("{\"reason\":\"Передумал\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    @DisplayName("Автоотмена неоплаченных заказов: просроченные NEW отменяются, PAID и свежие остаются")
+    void autoCancelUnpaidOrders() throws Exception {
+        Category category = categoryRepository.save(Category.builder().name("Часы").build());
+        Jewelry jewelry = jewelryRepository.save(sampleJewelry(category, "W-585-7001", 10));
+        long userId = idOf(mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Ожидающий\",\"email\":\"wait@example.com\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        long expiredNewId = idOf(mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + userId + ",\"deliveryAddress\":\"Казань\","
+                                + "\"items\":[{\"jewelryId\":" + jewelry.getId() + ",\"quantity\":2}]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long expiredPaidId = paidOrder(userId, jewelry.getId(), 3);
+        long freshNewId = idOf(mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + userId + ",\"deliveryAddress\":\"Казань\","
+                                + "\"items\":[{\"jewelryId\":" + jewelry.getId() + ",\"quantity\":1}]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        LocalDateTime thirtyHoursAgo = LocalDateTime.now().minusHours(30);
+        var expiredNew = orderRepository.findById(expiredNewId).orElseThrow();
+        expiredNew.setCreatedAt(thirtyHoursAgo);
+        orderRepository.saveAndFlush(expiredNew);
+
+        var expiredPaid = orderRepository.findById(expiredPaidId).orElseThrow();
+        expiredPaid.setCreatedAt(thirtyHoursAgo);
+        orderRepository.saveAndFlush(expiredPaid);
+
+        // остаток до автоотмены: 10 - 2 - 3 - 1 = 4
+        assertThat(jewelryRepository.findById(jewelry.getId()).orElseThrow().getStockQuantity()).isEqualTo(4);
+
+        int cancelled = orderService.autoCancelUnpaid(24);
+        assertThat(cancelled).isEqualTo(1);
+
+        var reloadedExpiredNew = orderRepository.findById(expiredNewId).orElseThrow();
+        assertThat(reloadedExpiredNew.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(reloadedExpiredNew.getCancelledBy()).isEqualTo("system");
+        assertThat(orderRepository.findById(expiredPaidId).orElseThrow().getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(orderRepository.findById(freshNewId).orElseThrow().getStatus()).isEqualTo(OrderStatus.NEW);
+
+        // 2 шт. из просроченного NEW заказа вернулись на склад: 4 + 2 = 6
+        assertThat(jewelryRepository.findById(jewelry.getId()).orElseThrow().getStockQuantity()).isEqualTo(6);
     }
 
     private Jewelry sampleJewelry(Category category, String article, int stock) {
