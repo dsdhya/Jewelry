@@ -61,6 +61,7 @@
 | `USER:WRITE`, `USER:DELETE` | | | | ✓ |
 | `ROLE:READ/WRITE/DELETE` (роли и права) | | | | ✓ |
 | `REPORT:READ` | | | ✓ | ✓ |
+| `CART:READ`, `CART:WRITE` | ✓ | | ✓ | ✓ |
 
 Без входа — `401 Unauthorized`, без нужного права — `403 Forbidden`.
 
@@ -71,11 +72,35 @@
 | Аутентификация | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/info`, `PUT /api/auth/change_password` |
 | Изделия | `GET /api/jewelry` (фильтры + пагинация), `GET /api/jewelry/{id}`, `POST /api/jewelry`, `PUT /api/jewelry/{id}`, `DELETE /api/jewelry/{id}` (снятие с продажи), `POST /api/jewelry/{id}/photo`, `POST /api/jewelry/import` (CSV) |
 | Категории | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` на `/api/categories` |
-| Заказы | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`, `GET /api/users/{userId}/orders`, `PUT /api/orders/{id}` (адрес), `PUT /api/orders/{id}/status`, `DELETE /api/orders/{id}` |
+| Заказы | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`, `GET /api/users/{userId}/orders`, `PUT /api/orders/{id}` (адрес), `PUT /api/orders/{id}/status`, `POST /api/orders/{id}/cancel` (отмена), `DELETE /api/orders/{id}` |
+| Корзина | `GET /api/cart`, `POST /api/cart/items`, `PUT /api/cart/items/{jewelryId}`, `DELETE /api/cart/items/{jewelryId}`, `DELETE /api/cart`, `POST /api/cart/checkout`, `GET /api/users/{userId}/cart` |
 | Пользователи | `POST /api/users` (регистрация покупателя), `GET`, `GET /{id}`, `PUT /{id}` (контакты, блокировка, роли), `DELETE /{id}` |
 | Роли | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` на `/api/roles` |
 | Права | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` на `/api/permissions` |
-| Отчёты | `GET /api/reports/sales` (JSON), `GET /api/reports/sales/export` (CSV-файл), `GET /api/reports/stream` (SSE) |
+| Отчёты | `GET /api/reports/sales` (JSON), `GET /api/reports/sales/export` (CSV-файл), `GET /api/reports/stream` (SSE: `report-ready`, `order-cancelled`) |
+
+## Корзина
+
+Сущности `Cart` (одна на пользователя) и `CartItem` (изделие + количество). Работает с корзиной текущего пользователя (по токену).
+
+- корзина создаётся при первом добавлении; повторное добавление того же изделия суммирует количество;
+- нельзя добавить больше, чем есть на складе, и снятое с продажи изделие;
+- товар в корзине не резервируется: склад списывается при `POST /api/cart/checkout`, после чего корзина очищается;
+- в ответе для каждой позиции есть флаг `available` (товар закончился или снят с продажи после добавления).
+
+## Отмена заказа
+
+`POST /api/orders/{id}/cancel` с телом `{"reason": "..."}`:
+
+- доступна до отправки: `NEW`, `CONFIRMED`, `PAID`. После отправки — только возврат (`DELIVERED` → `RETURNED`);
+- покупатель может отменить только свой заказ (иначе 403), менеджер и администратор (`ORDER:DELETE`) — любой;
+- все позиции возвращаются на склад;
+- в заказе сохраняются `cancelReason`, `cancelledAt`, `cancelledBy`;
+- для оплаченного заказа фиксируется сумма к возврату `refundAmount`;
+- повторная отмена — 400;
+- после коммита в SSE-ленту `/api/reports/stream` уходит событие `order-cancelled`.
+
+Смена статуса на `CANCELLED` через `PUT /api/orders/{id}/status` идёт по той же логике.
 
 ## Как выполнены требования
 
@@ -87,12 +112,12 @@
 | Access-токен не хранится на сервере | проверяется только по подписи и сроку (`JwtTokenProviderImpl.validateToken`) |
 | Refresh хранится только как хэш | `Token.tokenHash` = SHA-256 (`TokenHasher`); при `refresh` старый токен отзывается (ротация), при `logout` — все токены пользователя |
 | Экспорт отчётов | `GET /api/reports/sales/export` — CSV (сводка, выручка по металлам, список заказов), открывается в Excel |
-| Логи | `@Slf4j` во всех сервисах, `GlobalExceptionHandler` (4xx — WARN, 5xx — ERROR), `RequestLoggingInterceptor`, `LoginLogger`; файл `logs/jewelry.log` |
+| Логи | `LoggingAspect` (AOP): каждый вызов контроллера (INFO: пользователь, аргументы, результат, время) и сервиса (DEBUG), пароли и токены маскируются; бизнес-логи `@Slf4j` во всех сервисах; `GlobalExceptionHandler` (4xx — WARN, 5xx — ERROR); `RequestLoggingInterceptor` (HTTP-запросы); `LoginLogger`, `JwtAuthFilter`, `JwtAuthEntryPoint` (безопасность); файл `logs/jewelry.log` |
 | Swagger | springdoc, `@Tag` / `@Operation` на всех эндпоинтах |
-| CRUD на все сущности | изделия, категории, заказы, пользователи, роли, права |
+| CRUD на все сущности | изделия, категории, заказы, корзина, пользователи, роли, права |
 | Кастомные исключения | `NotFoundException` (404), `BusinessException` (400), `InvalidFileException` (400), `UnauthorizedException` (401) + `GlobalExceptionHandler` |
 | Кастомная валидация | `@ValidHallmark` — проба допустима для металла (серебро 585 → 400), `@ValidPhone` — телефон `+7XXXXXXXXXX` / `8XXXXXXXXXX` (пакет `validation`) |
-| Уведомления | SSE-лента `GET /api/reports/stream`: планировщик каждые 10 сек запускает фоновую генерацию отчёта (`@Async`), по готовности клиенты получают событие `report-ready` |
+| Уведомления | SSE-лента `GET /api/reports/stream`: событие `report-ready` (планировщик каждые 10 сек запускает фоновую генерацию отчёта, `@Async`) и `order-cancelled` (отмена заказа) |
 
 Дополнительно: загрузка фото изделий с проверкой сигнатуры файла (JPEG/PNG), импорт каталога из CSV (каждая строка в своей транзакции), кэш каталога (Caffeine).
 
@@ -111,7 +136,7 @@
 | `JewelryControllerIntegrationTest` | HTTP-слой: маршруты, валидация, multipart (`@WebMvcTest`) |
 | `JewelryFullIntegrationTest` | полный цикл с БД и кэшем (`@SpringBootTest`) |
 | `CrudIntegrationTest` | CRUD категорий, прав, ролей, пользователей, заказов и экспорт CSV |
-| `JewelryApplicationTests` | вход, ротация и отзыв refresh-токена, хранение только хэша, ограничения по ролям |
+| `JewelryApplicationTests` | вход, ротация и отзыв refresh-токена, хранение только хэша, ограничения по ролям, корзина, отмена заказа |
 | `CustomValidatorsTest` | `@ValidHallmark` и `@ValidPhone` |
 
 ## Дамп базы
@@ -136,6 +161,7 @@ src/main/java/ru/university/jewelry
 ├── dto            запросы и ответы
 ├── validation     кастомные аннотации валидации
 ├── exception      исключения и глобальный обработчик
+├── aspect         сквозное логирование (AOP)
 ├── jwt, util      JWT, cookies, хэширование токенов
 ├── storage        сохранение фото
 ├── report         импорт CSV
