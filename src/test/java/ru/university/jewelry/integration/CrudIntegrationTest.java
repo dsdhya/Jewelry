@@ -273,6 +273,63 @@ class CrudIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    private long paidOrder(long userId, long jewelryId, int quantity) throws Exception {
+        long orderId = idOf(mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + userId + ",\"deliveryAddress\":\"Казань\","
+                                + "\"items\":[{\"jewelryId\":" + jewelryId + ",\"quantity\":" + quantity + "}]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (String s : new String[] { "CONFIRMED", "PAID" }) {
+            mockMvc.perform(put("/api/orders/{id}/status", orderId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"status\":\"" + s + "\"}"))
+                    .andExpect(status().isOk());
+        }
+        return orderId;
+    }
+
+    @Test
+    @DisplayName("Аналитика: топ изделий, ABC-анализ, прогноз остатков")
+    void analytics() throws Exception {
+        Category category = categoryRepository.save(Category.builder().name("Броши").build());
+        Jewelry hit = jewelryRepository.save(sampleJewelry(category, "B-585-4001", 20));   // 10 000 за шт.
+        Jewelry middle = jewelryRepository.save(sampleJewelry(category, "B-585-4002", 20));
+        Jewelry stale = jewelryRepository.save(sampleJewelry(category, "B-585-4003", 20)); // без продаж
+        long userId = idOf(mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Аналитик\",\"email\":\"an@example.com\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        paidOrder(userId, hit.getId(), 9);    // 90 000 - 90% выручки
+        paidOrder(userId, middle.getId(), 1); // 10 000
+
+        mockMvc.perform(get("/api/analytics/top-products").param("limit", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].article").value("B-585-4001"))
+                .andExpect(jsonPath("$[0].quantitySold").value(9))
+                .andExpect(jsonPath("$[0].revenue").value(90000.0));
+
+        JsonNode abc = objectMapper.readTree(mockMvc.perform(get("/api/analytics/abc"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        java.util.Map<String, String> classes = new java.util.HashMap<>();
+        abc.forEach(n -> classes.put(n.get("article").asString(), n.get("abcClass").asString()));
+        assertThat(classes).containsEntry("B-585-4001", "A")
+                .containsEntry("B-585-4002", "B")
+                .containsEntry("B-585-4003", "C");
+
+        JsonNode forecast = objectMapper.readTree(mockMvc.perform(get("/api/analytics/stock-forecast").param("days", "30"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode first = forecast.get(0);
+        // остаток 11 шт., продано 9 за 30 дней -> 0.3 в день -> хватит на 37 дней
+        assertThat(first.get("article").asString()).isEqualTo("B-585-4001");
+        assertThat(first.get("stockQuantity").asInt()).isEqualTo(11);
+        assertThat(first.get("daysLeft").asInt()).isEqualTo(37);
+        assertThat(forecast.findValues("article").stream().map(JsonNode::asString)).contains("B-585-4003");
+
+        mockMvc.perform(get("/api/analytics/stock-forecast").param("days", "0"))
+                .andExpect(status().isBadRequest());
+    }
+
     private Jewelry sampleJewelry(Category category, String article, int stock) {
         return Jewelry.builder()
                 .article(article)

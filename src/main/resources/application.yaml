@@ -49,6 +49,9 @@ logging:
     # вызовы сервисов (аргументы, результат, время) - уровень DEBUG
     ru.university.jewelry.aspect.LoggingAspect: DEBUG
 app:
+  # остаток, при котором изделие считается заканчивающимся (фильтр lowStock, SSE-событие low-stock)
+  stock:
+    low-threshold: ${LOW_STOCK_THRESHOLD:2}
   storage:
     root-dir: ${STORAGE_ROOT:./storage}
   jwt:
