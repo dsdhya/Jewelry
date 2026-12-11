@@ -7,6 +7,7 @@ import java.time.temporal.TemporalUnit;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -19,8 +20,6 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
-import ru.university.jewelry.model.Token;
-import ru.university.jewelry.model.TokenType;
 
 @Service
 @RequiredArgsConstructor
@@ -29,40 +28,29 @@ public class JwtTokenProviderImpl implements JwtTokenProvider {
     private String jwtSecret;
 
     @Override
-    public Token generateAccessToken(Map<String, Object> extraClaims,
+    public String generateAccessToken(Map<String, Object> extraClaims,
             long duration, TemporalUnit durationType, UserDetails user) {
-        String username = user.getUsername();
-
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime expiryDate = now.plus(duration, durationType);
-
-        String token = Jwts.builder()
+        return Jwts.builder()
                 .setClaims(extraClaims)
-                .setSubject(username)
+                .setSubject(user.getUsername())
                 .setIssuedAt(toDate(now))
-                .setExpiration(toDate(expiryDate))
+                .setExpiration(toDate(now.plus(duration, durationType)))
                 .signWith(decodeSecretKey(jwtSecret), SignatureAlgorithm.HS256)
                 .compact();
-
-        return new Token(TokenType.ACCESS, token, expiryDate, false, null);
     }
 
     @Override
-    public Token generateRefreshToken(long duration,
-            TemporalUnit durationType, UserDetails user) {
-        String username = user.getUsername();
-
+    public String generateRefreshToken(long duration, TemporalUnit durationType, UserDetails user) {
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime expiryDate = now.plus(duration, durationType);
-
-        String token = Jwts.builder()
-                .setSubject(username)
+        return Jwts.builder()
+                // уникальный id, чтобы два refresh-токена, выданных в одну секунду, не совпали по хэшу
+                .setId(UUID.randomUUID().toString())
+                .setSubject(user.getUsername())
                 .setIssuedAt(toDate(now))
-                .setExpiration(toDate(expiryDate))
+                .setExpiration(toDate(now.plus(duration, durationType)))
                 .signWith(decodeSecretKey(jwtSecret), SignatureAlgorithm.HS256)
                 .compact();
-
-        return new Token(TokenType.REFRESH, token, expiryDate, false, null);
     }
 
     @Override
@@ -109,12 +97,10 @@ public class JwtTokenProviderImpl implements JwtTokenProvider {
     }
 
     private Date toDate(LocalDateTime localDateTime) {
-        ZoneOffset zoneOffset = ZoneOffset.UTC;
-        return Date.from(localDateTime.toInstant(zoneOffset));
+        return Date.from(localDateTime.toInstant(ZoneOffset.UTC));
     }
 
     private LocalDateTime toLocalDateTime(Date date) {
-        ZoneOffset zoneOffset = ZoneOffset.UTC;
-        return date.toInstant().atOffset(zoneOffset).toLocalDateTime();
+        return date.toInstant().atOffset(ZoneOffset.UTC).toLocalDateTime();
     }
 }

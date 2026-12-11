@@ -22,6 +22,7 @@ import ru.university.jewelry.dto.LoginRequest;
 import ru.university.jewelry.dto.LoginResponse;
 import ru.university.jewelry.dto.UserDto;
 import ru.university.jewelry.dto.UserLoggedDto;
+import ru.university.jewelry.exception.UnauthorizedException;
 import ru.university.jewelry.service.AuthService;
 import ru.university.jewelry.service.UserService;
 
@@ -34,38 +35,34 @@ public class AuthenticationController {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
 
-    @Operation(summary = "Логин пользователя", description = "Аутентификация пользователя по логину и паролю. Возвращает JWT-токены.")
+    @Operation(summary = "Логин пользователя", description = "Аутентификация по логину и паролю. "
+            + "Access- и refresh-токены приходят в HttpOnly-cookies, в БД сохраняется только хэш refresh-токена.")
     @ApiResponse(responseCode = "200", description = "Успешная аутентификация")
-    @ApiResponse(responseCode = "500", description = "Неверные учетные данные пользователя")
+    @ApiResponse(responseCode = "401", description = "Неверный логин или пароль")
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(
-            @CookieValue(name = "access_token", required = false) String accessToken,
-            @CookieValue(name = "refresh_token", required = false) String refreshToken,
-            @RequestBody LoginRequest loginRequest) {
-        return authService.login(loginRequest, accessToken, refreshToken);
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest loginRequest) {
+        return authService.login(loginRequest);
     }
 
-    @Operation(summary = "Обновление токена", description = "Генерация нового access-токена по refresh-токену")
-    @ApiResponse(responseCode = "200", description = "Токен успешно обновлен")
-    @ApiResponse(responseCode = "400", description = "Недействительный refresh-токен (Refresh token is invalid)")
-    @ApiResponse(responseCode = "404", description = "Не был получен токен")
+    @Operation(summary = "Обновление токенов", description = "Выдаёт новую пару токенов по refresh-токену из cookie. "
+            + "Старый refresh-токен после этого отзывается (ротация).")
+    @ApiResponse(responseCode = "200", description = "Токены успешно обновлены")
+    @ApiResponse(responseCode = "401", description = "Refresh-токен отсутствует, недействителен или отозван")
     @PostMapping("/refresh")
     public ResponseEntity<LoginResponse> refreshToken(
             @CookieValue(name = "refresh_token", required = false) String refreshToken) {
         if (refreshToken == null) {
-            return ResponseEntity.notFound().build();
+            throw new UnauthorizedException("Refresh-токен не передан");
         }
         return authService.refresh(refreshToken);
     }
 
-    @Operation(summary = "Выход из системы", description = "Инвалидация текущих JWT-токенов")
+    @Operation(summary = "Выход из системы", description = "Отзывает refresh-токены пользователя и удаляет cookies")
     @ApiResponse(responseCode = "200", description = "Сессия завершена")
-    @ApiResponse(responseCode = "401", description = "Неавторизованный доступ")
     @PostMapping("/logout")
     public ResponseEntity<LoginResponse> logout(
-            @CookieValue(name = "access_token", required = false) String accessToken,
             @CookieValue(name = "refresh_token", required = false) String refreshToken) {
-        return authService.logout(accessToken, refreshToken);
+        return authService.logout(refreshToken);
     }
 
     @Operation(summary = "Информация о пользователе", description = "Получение данных текущего аутентифицированного пользователя", security = @SecurityRequirement(name = "bearerAuth"))

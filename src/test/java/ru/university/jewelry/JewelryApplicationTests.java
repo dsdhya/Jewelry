@@ -1,5 +1,6 @@
 package ru.university.jewelry;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import jakarta.servlet.http.Cookie;
+import ru.university.jewelry.model.Token;
+import ru.university.jewelry.model.TokenType;
+import ru.university.jewelry.repository.TokenRepository;
+import ru.university.jewelry.util.TokenHasher;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1",
@@ -30,6 +36,9 @@ class JewelryApplicationTests {
 
     @Autowired
     private WebApplicationContext context;
+
+    @Autowired
+    private TokenRepository tokenRepository;
 
     private MockMvc mockMvc;
 
@@ -75,14 +84,49 @@ class JewelryApplicationTests {
                 .andExpect(jsonPath("$.imported").value(1))
                 .andExpect(jsonPath("$.failed").value(0));
 
-        // 5. Refresh token
-        mockMvc.perform(post("/api/auth/refresh").cookie(refreshCookie))
+        // 5. Refresh token: выдаётся новая пара, старый refresh отзывается (ротация)
+        MvcResult refreshResult = mockMvc.perform(post("/api/auth/refresh").cookie(refreshCookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.isLogged").value(true));
+                .andExpect(jsonPath("$.isLogged").value(true))
+                .andReturn();
+        Cookie newRefreshCookie = refreshResult.getResponse().getCookie("refresh_token");
 
-        // 6. Logout
-        mockMvc.perform(post("/api/auth/logout").cookie(accessCookie))
+        // повторно использовать старый refresh нельзя
+        mockMvc.perform(post("/api/auth/refresh").cookie(refreshCookie))
+                .andExpect(status().isUnauthorized());
+
+        // 6. Logout: отзывает актуальный refresh
+        mockMvc.perform(post("/api/auth/logout").cookie(newRefreshCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isLogged").value(false));
+
+        // после выхода refresh больше не работает
+        mockMvc.perform(post("/api/auth/refresh").cookie(newRefreshCookie))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginWithWrongPassword_ShouldReturn401() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\",\"password\":\"wrong\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshTokenStoredOnlyAsHash() throws Exception {
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"manager\",\"password\":\"manager\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String rawRefresh = loginResult.getResponse().getCookie("refresh_token").getValue();
+        String rawAccess = loginResult.getResponse().getCookie("access_token").getValue();
+
+        List<Token> tokens = tokenRepository.findAll();
+        assertThat(tokens).isNotEmpty();
+        assertThat(tokens).noneMatch(t -> t.getTokenHash().equals(rawRefresh) || t.getTokenHash().equals(rawAccess));
+        assertThat(tokens).anyMatch(t -> t.getTokenHash().equals(TokenHasher.sha256(rawRefresh)));
+        assertThat(tokens).allMatch(t -> t.getType() == TokenType.REFRESH);
     }
 }

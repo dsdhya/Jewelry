@@ -61,6 +61,8 @@ public class SecurityConfig {
                     authorize.requestMatchers(ALLOWED_URLS).permitAll();
                     authorize.requestMatchers("/api/auth/login").permitAll();
                     authorize.requestMatchers("/api/auth/refresh").permitAll();
+                    // выход работает и с истёкшим access-токеном: достаточно refresh-cookie
+                    authorize.requestMatchers("/api/auth/logout").permitAll();
                     authorize.anyRequest().authenticated();
                 });
         http
