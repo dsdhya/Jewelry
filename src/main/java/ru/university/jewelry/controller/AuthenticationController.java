@@ -1,5 +1,6 @@
 package ru.university.jewelry.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -19,7 +20,9 @@ import lombok.RequiredArgsConstructor;
 import ru.university.jewelry.dto.ChangePasswordRequest;
 import ru.university.jewelry.dto.LoginRequest;
 import ru.university.jewelry.dto.LoginResponse;
+import ru.university.jewelry.dto.RegisterRequest;
 import ru.university.jewelry.dto.UserLoggedDto;
+import ru.university.jewelry.dto.UserResponse;
 import ru.university.jewelry.exception.UnauthorizedException;
 import ru.university.jewelry.service.AuthService;
 import ru.university.jewelry.service.UserService;
@@ -39,6 +42,14 @@ public class AuthenticationController {
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest loginRequest) {
         return authService.login(loginRequest);
+    }
+
+    @Operation(summary = "Регистрация покупателя", description = "Публичная регистрация новой учётной записи с ролью USER")
+    @ApiResponse(responseCode = "201", description = "Пользователь создан")
+    @ApiResponse(responseCode = "400", description = "Логин/email уже заняты или некорректные данные")
+    @PostMapping("/register")
+    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
     @Operation(summary = "Обновление токенов", description = "Выдаёт новую пару токенов по refresh-токену из cookie. "

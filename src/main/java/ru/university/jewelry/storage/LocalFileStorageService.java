@@ -41,4 +41,25 @@ public class LocalFileStorageService implements StorageService {
             throw new InvalidFileException("Не удалось сохранить файл: " + e.getMessage());
         }
     }
+
+    @Override
+    public void delete(String relativeUrl) {
+        if (relativeUrl == null || relativeUrl.isBlank()) {
+            return;
+        }
+        String clean = relativeUrl.startsWith("/") ? relativeUrl.substring(1) : relativeUrl;
+        Path root = Path.of(storageProperties.getRootDir()).toAbsolutePath().normalize();
+        Path target = root.resolve(clean).normalize();
+        if (!target.startsWith(root)) {
+            log.warn("Попытка удалить файл вне каталога хранения: {}", relativeUrl);
+            return;
+        }
+        try {
+            if (Files.deleteIfExists(target)) {
+                log.info("Удалён файл {}", target);
+            }
+        } catch (IOException e) {
+            log.warn("Не удалось удалить файл {}: {}", target, e.getMessage());
+        }
+    }
 }

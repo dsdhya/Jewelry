@@ -29,6 +29,7 @@ public class UserMapper {
 
     public static UserLoggedDto userToUserLoggedDto(User user) {
         return new UserLoggedDto(
+                user.getId(),
                 user.getUsername(),
                 getUserRoleNames(user),
                 getUserPermissions(user));

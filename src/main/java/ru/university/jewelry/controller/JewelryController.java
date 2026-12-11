@@ -58,6 +58,13 @@ public class JewelryController implements JewelryApi {
 
     @Override
     @PreAuthorize("hasAuthority('JEWELRY:WRITE')")
+    public ResponseEntity<Void> deletePhoto(Long id) {
+        service.deletePhoto(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @PreAuthorize("hasAuthority('JEWELRY:WRITE')")
     public CsvImportResult importCsv(MultipartFile file) {
         try {
             return importService.importCsv(file.getInputStream());

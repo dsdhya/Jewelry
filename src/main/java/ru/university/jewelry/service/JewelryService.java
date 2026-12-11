@@ -87,10 +87,28 @@ public class JewelryService {
     @CacheEvict(value = "jewelry", allEntries = true)
     public String uploadPhoto(Long id, MultipartFile file) {
         Jewelry jewelry = getEntity(id);
+        String oldUrl = jewelry.getPhotoUrl();
         String url = storageService.store("jewelry-photos", file);
         jewelry.setPhotoUrl(url);
+        repository.save(jewelry);
+        if (oldUrl != null && !oldUrl.isBlank()) {
+            storageService.delete(oldUrl);
+        }
         log.info("К изделию id={} загружено фото {}", id, url);
         return url;
+    }
+
+    @Transactional
+    @CacheEvict(value = "jewelry", allEntries = true)
+    public void deletePhoto(Long id) {
+        Jewelry jewelry = getEntity(id);
+        String oldUrl = jewelry.getPhotoUrl();
+        if (oldUrl != null && !oldUrl.isBlank()) {
+            storageService.delete(oldUrl);
+        }
+        jewelry.setPhotoUrl(null);
+        repository.save(jewelry);
+        log.info("У изделия id={} удалено фото", id);
     }
 
     public Jewelry getEntity(Long id) {

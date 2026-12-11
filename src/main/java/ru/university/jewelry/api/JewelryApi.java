@@ -48,6 +48,10 @@ public interface JewelryApi {
     @PostMapping(value = "/{id}/photo", consumes = "multipart/form-data")
     String uploadPhoto(@PathVariable Long id, @RequestPart("file") MultipartFile file);
 
+    @Operation(summary = "Удалить фото изделия")
+    @DeleteMapping("/{id}/photo")
+    ResponseEntity<Void> deletePhoto(@PathVariable Long id);
+
     @Operation(summary = "Импорт каталога изделий из CSV")
     @PostMapping(value = "/import", consumes = "multipart/form-data")
     CsvImportResult importCsv(@RequestPart("file") MultipartFile file);

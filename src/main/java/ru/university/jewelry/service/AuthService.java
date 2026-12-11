@@ -14,6 +14,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,7 +22,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ru.university.jewelry.dto.LoginRequest;
 import ru.university.jewelry.dto.LoginResponse;
+import ru.university.jewelry.dto.RegisterRequest;
 import ru.university.jewelry.dto.UserLoggedDto;
+import ru.university.jewelry.dto.UserResponse;
+import ru.university.jewelry.exception.BusinessException;
 import ru.university.jewelry.exception.NotFoundException;
 import ru.university.jewelry.exception.UnauthorizedException;
 import ru.university.jewelry.jwt.JwtTokenProvider;
@@ -30,6 +34,7 @@ import ru.university.jewelry.model.Role;
 import ru.university.jewelry.model.Token;
 import ru.university.jewelry.model.TokenType;
 import ru.university.jewelry.model.User;
+import ru.university.jewelry.repository.RoleRepository;
 import ru.university.jewelry.repository.TokenRepository;
 import ru.university.jewelry.repository.UserRepository;
 import ru.university.jewelry.util.CookieUtil;
@@ -51,10 +56,46 @@ public class AuthService {
     private long refreshTokenDurationSecond;
 
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final TokenRepository tokenRepository;
     private final JwtTokenProvider tokenProvider;
     private final CookieUtil cookieUtil;
     private final AuthenticationManager authenticationManager;
+    private final PasswordEncoder passwordEncoder;
+
+    // публичная самостоятельная регистрация покупателя (всегда с ролью USER)
+    @Transactional
+    public UserResponse register(RegisterRequest req) {
+        if (userRepository.findByUsername(req.username()).isPresent()) {
+            throw new BusinessException("Логин " + req.username() + " уже занят");
+        }
+        if (userRepository.existsByEmail(req.email())) {
+            throw new BusinessException("Email " + req.email() + " уже зарегистрирован");
+        }
+        Role userRole = roleRepository.findByTitle("USER")
+                .orElseThrow(() -> new BusinessException("Роль USER не найдена"));
+
+        User user = User.builder()
+                .username(req.username().trim())
+                .password(passwordEncoder.encode(req.password()))
+                .fullName(req.fullName().trim())
+                .email(req.email().trim())
+                .phone(req.phone())
+                .enabled(true)
+                .roles(new java.util.HashSet<>(Set.of(userRole)))
+                .build();
+        User saved = userRepository.save(user);
+        log.info("Зарегистрирован новый пользователь id={} ({})", saved.getId(), saved.getUsername());
+        return new UserResponse(
+                saved.getId(),
+                saved.getUsername(),
+                saved.getFullName(),
+                saved.getEmail(),
+                saved.getPhone(),
+                saved.isEnabled(),
+                roleNames(saved),
+                saved.getCreatedAt());
+    }
 
     @Transactional
     public ResponseEntity<LoginResponse> login(LoginRequest loginRequest) {

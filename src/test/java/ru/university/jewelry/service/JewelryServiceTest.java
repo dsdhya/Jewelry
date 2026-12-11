@@ -292,4 +292,17 @@ public class JewelryServiceTest {
         assertThrows(NotFoundException.class, () -> service.uploadPhoto(99L, file));
         verify(storageService, never()).store(any(), any());
     }
+
+    @Test
+    @DisplayName("deletePhoto: должен удалять старый файл и обнулять photoUrl")
+    void deletePhoto_WhenExists_ShouldDeleteFileAndClearUrl() {
+        jewelry.setPhotoUrl("/jewelry-photos/old.jpg");
+        when(repository.findById(10L)).thenReturn(Optional.of(jewelry));
+
+        service.deletePhoto(10L);
+
+        verify(storageService).delete("/jewelry-photos/old.jpg");
+        verify(repository).save(jewelry);
+        assertEquals(null, jewelry.getPhotoUrl());
+    }
 }

@@ -70,11 +70,19 @@ class JewelryApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("admin"));
 
-        // 3. Upload photo with PNG magic bytes
+        // 3. Upload photo with PNG magic bytes, then replace & delete photo
         byte[] pngHeader = new byte[] { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 };
         MockMultipartFile photoFile = new MockMultipartFile("file", "ring.png", "image/png", pngHeader);
         mockMvc.perform(multipart("/api/jewelry/1/photo").file(photoFile).cookie(accessCookie))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/api/jewelry/1").cookie(accessCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photoUrl").isNotEmpty());
+        mockMvc.perform(delete("/api/jewelry/1/photo").cookie(accessCookie))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/jewelry/1").cookie(accessCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photoUrl").doesNotExist());
 
         // 4. Import CSV
         String csv = "article,name,category,metal,hallmark,weightGrams,price,stockQuantity\n"
@@ -314,5 +322,38 @@ class JewelryApplicationTests {
         assertThat(tokens).noneMatch(t -> t.getTokenHash().equals(rawRefresh) || t.getTokenHash().equals(rawAccess));
         assertThat(tokens).anyMatch(t -> t.getTokenHash().equals(TokenHasher.sha256(rawRefresh)));
         assertThat(tokens).allMatch(t -> t.getType() == TokenType.REFRESH);
+    }
+
+    @Test
+    void selfRegistrationCreatesBuyerWithUserRole() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"newbuyer\",\"password\":\"secret123\",\"fullName\":\"Новый Покупатель\",\"email\":\"newbuyer@example.com\",\"phone\":\"+79995554433\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.username").value("newbuyer"))
+                .andExpect(jsonPath("$.roles[0]").value("USER"));
+
+        // дубликат логина или email -> 400
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"newbuyer\",\"password\":\"secret123\",\"fullName\":\"Дубль\",\"email\":\"othernew@example.com\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"otherbuyer\",\"password\":\"secret123\",\"fullName\":\"Дубль\",\"email\":\"newbuyer@example.com\"}"))
+                .andExpect(status().isBadRequest());
+
+        // вход под новым покупателем и проверка /api/auth/info (id + роль USER)
+        Cookie buyerCookie = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"newbuyer\",\"password\":\"secret123\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("access_token");
+
+        mockMvc.perform(get("/api/auth/info").cookie(buyerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.username").value("newbuyer"))
+                .andExpect(jsonPath("$.role[0]").value("USER"));
     }
 }
