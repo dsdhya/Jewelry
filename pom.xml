@@ -89,11 +89,11 @@
 			<version>4.1.1</version>
 			<scope>compile</scope>
 		</dependency>
-		<!-- Встроенная база H2: работает без PostgreSQL и Docker -->
+		<!-- H2 используется только в тестах (in-memory), приложение работает на PostgreSQL -->
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
-			<scope>runtime</scope>
+			<scope>test</scope>
 		</dependency>
 			<!-- Source:https://mvnrepository.com/artifact/org.springframework.boot/spring-boot-starter-cache -->
 		<dependency>
