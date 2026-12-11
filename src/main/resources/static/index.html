@@ -15,6 +15,7 @@
             --line: #ece5da;
             --danger: #b4483c;
             --ok: #4c7a4c;
+            --warn: #c77b24;
         }
         * { box-sizing: border-box; }
         body {
@@ -30,8 +31,8 @@
             top: 0;
             z-index: 10;
         }
-        .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
-        .top { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 8px 16px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+        .wrap { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
+        .top { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 8px 16px; flex-wrap: wrap; padding: 8px 0; }
         .logo { font-family: Georgia, serif; font-size: 24px; letter-spacing: 1px; color: var(--gold-dark); }
         nav { display: flex; gap: 6px; flex-wrap: wrap; }
         nav button {
@@ -39,49 +40,63 @@
             font-size: 15px; color: var(--muted); cursor: pointer;
         }
         nav button.active, nav button:hover { background: #f3ece0; color: var(--text); }
+        nav button.hidden { display: none; }
         .badge { background: var(--gold); color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 12px; margin-left: 4px; }
         .auth-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .auth-bar input { width: 120px; padding: 6px 10px; font-size: 13px; }
+        .auth-bar input { width: 118px; padding: 6px 10px; font-size: 13px; }
         .auth-bar .btn { padding: 7px 14px; font-size: 13px; }
         .auth-user { font-size: 13px; color: var(--text); background: #f3ece0; padding: 5px 10px; border-radius: 14px; }
 
         h1 { font-family: Georgia, serif; font-weight: normal; font-size: 30px; margin: 28px 0 16px; }
+        h2 { font-family: Georgia, serif; font-weight: normal; font-size: 22px; margin: 0 0 12px; }
         .page { display: none; padding-bottom: 40px; }
         .page.active { display: block; }
 
         .filters {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
             gap: 10px; background: #fff; padding: 16px; border-radius: 14px; border: 1px solid var(--line);
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }
         input, select {
             width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
             font-size: 14px; background: #fff; color: var(--text);
         }
+        input[type="checkbox"] { width: auto; }
         label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+        .check-wrap { display: flex; align-items: center; gap: 6px; padding-top: 20px; font-size: 13px; color: var(--text); cursor: pointer; }
         .btn {
-            background: var(--gold); color: #fff; border: none; padding: 10px 18px; border-radius: 8px;
-            font-size: 14px; cursor: pointer;
+            background: var(--gold); color: #fff; border: none; padding: 10px 16px; border-radius: 8px;
+            font-size: 14px; cursor: pointer; white-space: nowrap;
         }
         .btn:hover { background: var(--gold-dark); }
         .btn.light { background: #f3ece0; color: var(--text); }
         .btn.light:hover { background: #e9dfcd; }
-        .btn:disabled { background: #d8d2c8; cursor: default; }
+        .btn.danger { background: #f6e1de; color: var(--danger); }
+        .btn.danger:hover { background: #eed1cc; }
+        .btn:disabled { background: #d8d2c8; color: #fff; cursor: default; }
         .btn.small { padding: 6px 10px; font-size: 12px; }
 
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+        .toolbar {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+            background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-bottom: 16px;
+        }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 18px; }
         .card {
             background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
             display: flex; flex-direction: column; transition: box-shadow .2s;
         }
         .card:hover { box-shadow: 0 6px 20px rgba(0,0,0,.06); }
-        .pic { height: 160px; display: flex; align-items: center; justify-content: center; font-size: 56px; position: relative; overflow: hidden; }
+        .pic { height: 170px; display: flex; align-items: center; justify-content: center; font-size: 56px; position: relative; overflow: hidden; }
         .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .pic-upload {
-            position: absolute; right: 8px; bottom: 8px; background: rgba(255,255,255,.9);
-            border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer;
+        .pic-actions {
+            position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px;
         }
-        .pic-upload:hover { background: #fff; }
+        .pic-btn {
+            background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 8px;
+            padding: 4px 8px; font-size: 12px; cursor: pointer; color: var(--text);
+        }
+        .pic-btn:hover { background: #fff; }
+        .pic-btn.del { color: var(--danger); }
         .GOLD { background: linear-gradient(135deg, #f6e7c1, #e2c27a); }
         .WHITE_GOLD { background: linear-gradient(135deg, #f4f4f2, #d9d9d4); }
         .ROSE_GOLD { background: linear-gradient(135deg, #f7ddd3, #e4b3a2); }
@@ -90,29 +105,49 @@
         .info { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
         .name { font-weight: 600; }
         .meta { font-size: 13px; color: var(--muted); }
+        .low-stock { color: var(--warn); font-weight: 600; }
         .price { font-family: Georgia, serif; font-size: 20px; margin-top: auto; }
-        .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; }
 
         .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
         table { width: 100%; border-collapse: collapse; }
         td, th { padding: 10px 6px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
         th { color: var(--muted); font-weight: normal; }
-        .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
-        .status { padding: 3px 10px; border-radius: 12px; font-size: 12px; background: #f3ece0; }
-        .status.CANCELLED, .status.RETURNED { background: #f6e1de; color: var(--danger); }
-        .status.DELIVERED { background: #e2eee2; color: var(--ok); }
+        .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+        .status { padding: 3px 10px; border-radius: 12px; font-size: 12px; background: #f3ece0; display: inline-block; }
+        .status.CANCELLED, .status.RETURNED, .status.DISCONTINUED { background: #f6e1de; color: var(--danger); }
+        .status.DELIVERED, .status.PAID { background: #e2eee2; color: var(--ok); }
+        .status.ABC-A { background: #e2eee2; color: var(--ok); font-weight: 600; }
+        .status.ABC-B { background: #f3ece0; color: var(--gold-dark); font-weight: 600; }
+        .status.ABC-C { background: #f6e1de; color: var(--danger); font-weight: 600; }
         .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
         .stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
         .stat b { display: block; font-family: Georgia, serif; font-size: 26px; font-weight: normal; margin-top: 6px; }
         .bar { height: 10px; background: var(--gold); border-radius: 5px; }
-        .empty { color: var(--muted); padding: 30px 0; text-align: center; }
-        .sse-list { max-height: 180px; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
-        .sse-item { padding: 6px 10px; background: #faf7f2; border-radius: 8px; border: 1px solid var(--line); }
+        .empty { color: var(--muted); padding: 28px 0; text-align: center; }
+
+        .sse-list { max-height: 220px; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+        .sse-item { padding: 8px 12px; background: #faf7f2; border-radius: 8px; border: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+        .sse-tag { font-size: 11px; padding: 2px 7px; border-radius: 8px; font-weight: 600; }
+        .sse-tag.report { background: #e2eee2; color: var(--ok); }
+        .sse-tag.cancel { background: #f6e1de; color: var(--danger); }
+        .sse-tag.stock { background: #fae8cf; color: var(--warn); }
+
+        .modal-backdrop {
+            position: fixed; inset: 0; background: rgba(43,38,34,.45);
+            display: none; align-items: center; justify-content: center; padding: 16px; z-index: 30;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal {
+            background: #fff; border-radius: 14px; border: 1px solid var(--line);
+            max-width: 560px; width: 100%; padding: 22px; max-height: 90vh; overflow-y: auto;
+        }
 
         #toast {
             position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
             background: var(--text); color: #fff; padding: 12px 20px; border-radius: 10px;
-            opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90%; z-index: 20;
+            opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90%; z-index: 40;
         }
         #toast.show { opacity: 1; }
         #toast.error { background: var(--danger); }
@@ -126,8 +161,8 @@
         <nav>
             <button data-page="catalog" class="active">Каталог</button>
             <button data-page="cart">Корзина <span class="badge" id="cartCount">0</span></button>
-            <button data-page="orders">Мои заказы</button>
-            <button data-page="report">Отчёт</button>
+            <button data-page="orders">Заказы</button>
+            <button data-page="report" id="navReport" class="hidden">Отчёты и аналитика</button>
         </nav>
         <div class="auth-bar" id="authBar"></div>
     </div>
@@ -137,7 +172,11 @@
 
     <!-- Каталог -->
     <section class="page active" id="catalog">
-        <h1>Каталог украшений</h1>
+        <div class="row" style="margin:24px 0 12px">
+            <h1 style="margin:0">Каталог украшений</h1>
+            <button class="btn hidden" id="btnNewJewelry" onclick="openJewelryModal()">+ Добавить изделие</button>
+        </div>
+
         <div class="filters">
             <div><label>Категория</label><select id="fCategory"><option value="">Все</option></select></div>
             <div><label>Металл</label><select id="fMetal"><option value="">Любой</option></select></div>
@@ -145,13 +184,14 @@
             <div><label>Размер</label><input id="fSize" type="number" step="0.5" placeholder="17"></div>
             <div><label>Цена от</label><input id="fMin" type="number" placeholder="0"></div>
             <div><label>Цена до</label><input id="fMax" type="number" placeholder="100000"></div>
+            <label class="check-wrap"><input id="fLowStock" type="checkbox"> Малый остаток</label>
             <div style="display:flex;gap:8px;align-items:end">
-                <button class="btn" onclick="loadCatalog()">Найти</button>
+                <button class="btn" onclick="catalogPage=0;loadCatalog()">Найти</button>
                 <button class="btn light" onclick="resetFilters()">Сброс</button>
             </div>
         </div>
 
-        <div class="box" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px">
+        <div class="toolbar hidden" id="csvToolbar">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                 <span class="meta" style="color:var(--text);font-weight:600">Импорт каталога (CSV):</span>
                 <input id="csvFile" type="file" accept=".csv" style="width:auto;padding:5px">
@@ -161,63 +201,130 @@
         </div>
 
         <div class="grid" id="catalogGrid"></div>
+        <div class="pager" id="catalogPager"></div>
     </section>
 
-    <!-- Корзина и оформление -->
+    <!-- Корзина -->
     <section class="page" id="cart">
         <h1>Корзина</h1>
         <div class="box" id="cartBox"></div>
 
-        <div class="box" id="registerBox">
-            <h3 style="margin-top:0">Покупатель</h3>
-            <p class="meta" id="userInfo"></p>
+        <div class="box" id="checkoutBox">
+            <h3 style="margin-top:0">Оформление заказа</h3>
             <div class="form">
-                <div><label>ФИО</label><input id="uName" placeholder="Иванова Анна"></div>
-                <div><label>Email</label><input id="uEmail" placeholder="anna@mail.ru"></div>
-                <div><label>Телефон</label><input id="uPhone" placeholder="+7 900 000-00-00"></div>
+                <div><label>Адрес доставки</label><input id="address" placeholder="г. Казань, ул. Баумана, 1"></div>
             </div>
             <div class="row" style="justify-content:flex-start">
-                <button class="btn light" onclick="register()">Зарегистрироваться</button>
-                <span class="meta">или войти по номеру</span>
-                <input id="uId" type="number" placeholder="ID" style="width:90px">
-                <button class="btn light" onclick="loginById()">Войти</button>
+                <button class="btn" onclick="checkout()">Оформить заказ</button>
+                <button class="btn light" onclick="clearCart()">Очистить корзину</button>
             </div>
-        </div>
-
-        <div class="box">
-            <h3 style="margin-top:0">Доставка</h3>
-            <div class="form"><div><label>Адрес</label><input id="address" placeholder="г. Казань, ул. Баумана, 1"></div></div>
-            <button class="btn" onclick="checkout()">Оформить заказ</button>
         </div>
     </section>
 
     <!-- Заказы -->
     <section class="page" id="orders">
-        <h1>Мои заказы</h1>
+        <h1 id="ordersTitle">Заказы</h1>
+        <div class="filters hidden" id="ordersFilters">
+            <div>
+                <label>Статус</label>
+                <select id="oStatus">
+                    <option value="">Все</option>
+                    <option value="NEW">Новый</option>
+                    <option value="CONFIRMED">Подтверждён</option>
+                    <option value="PAID">Оплачен</option>
+                    <option value="SHIPPED">Отправлен</option>
+                    <option value="DELIVERED">Доставлен</option>
+                    <option value="CANCELLED">Отменён</option>
+                    <option value="RETURNED">Возвращён</option>
+                </select>
+            </div>
+            <div><label>ID покупателя</label><input id="oUserId" type="number" placeholder="Все"></div>
+            <div><label>С даты</label><input id="oFrom" type="date"></div>
+            <div><label>По дату</label><input id="oTo" type="date"></div>
+            <div style="display:flex;gap:8px;align-items:end">
+                <button class="btn" onclick="ordersPage=0;loadOrders()">Показать</button>
+                <button class="btn light" onclick="resetOrderFilters()">Сброс</button>
+            </div>
+        </div>
         <div id="ordersBox"></div>
+        <div class="pager" id="ordersPager"></div>
     </section>
 
-    <!-- Отчёт -->
+    <!-- Отчёты и аналитика -->
     <section class="page" id="report">
-        <h1>Отчёт по продажам</h1>
-        <div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(160px,220px))">
+        <h1>Отчёты и аналитика</h1>
+        <div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(150px,200px))">
             <div><label>С</label><input id="rFrom" type="date"></div>
             <div><label>По</label><input id="rTo" type="date"></div>
-            <div style="display:flex;align-items:end"><button class="btn" onclick="loadReport()">Показать</button></div>
+            <div><label>Горизонт прогноза (дн.)</label><input id="rDays" type="number" min="1" value="30"></div>
+            <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+                <button class="btn" onclick="loadReport()">Обновить</button>
+                <button class="btn light" onclick="exportSales('xlsx')">⬇ Excel</button>
+                <button class="btn light" onclick="exportSales('csv')">⬇ CSV</button>
+            </div>
         </div>
         <div id="reportBox"></div>
+        <div id="analyticsBox"></div>
         <div class="box">
             <div class="row" style="margin-bottom:10px">
-                <h3 style="margin:0">Фоновые уведомления отчётов (SSE)</h3>
+                <h3 style="margin:0">Лента уведомлений в реальном времени (SSE)</h3>
                 <span class="meta" id="sseStatus">Не подключено</span>
             </div>
             <div class="sse-list" id="sseList">
-                <div class="meta">Войдите в систему, чтобы получать события report-ready каждые 10 сек.</div>
+                <div class="meta">События report-ready, order-cancelled и low-stock появляются здесь автоматически.</div>
             </div>
         </div>
     </section>
 
 </main>
+
+<!-- Модальное окно регистрации -->
+<div class="modal-backdrop" id="regModal">
+    <div class="modal">
+        <div class="row" style="margin-bottom:12px">
+            <h2>Регистрация покупателя</h2>
+            <button class="btn light small" onclick="closeModal('regModal')">✕</button>
+        </div>
+        <div class="form">
+            <div><label>Логин (от 3 символов)</label><input id="regUsername" placeholder="ivan"></div>
+            <div><label>Пароль (от 6 символов)</label><input id="regPassword" type="password" placeholder="••••••"></div>
+            <div><label>ФИО</label><input id="regFullName" placeholder="Иванов Иван"></div>
+            <div><label>Email</label><input id="regEmail" type="email" placeholder="ivan@example.com"></div>
+            <div><label>Телефон</label><input id="regPhone" placeholder="+79991234567"></div>
+        </div>
+        <div class="row" style="justify-content:flex-end">
+            <button class="btn light" onclick="closeModal('regModal')">Отмена</button>
+            <button class="btn" onclick="submitRegister()">Создать аккаунт</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно создания/редактирования изделия -->
+<div class="modal-backdrop" id="jewelryModal">
+    <div class="modal">
+        <div class="row" style="margin-bottom:12px">
+            <h2 id="jModalTitle">Новое изделие</h2>
+            <button class="btn light small" onclick="closeModal('jewelryModal')">✕</button>
+        </div>
+        <input type="hidden" id="jId">
+        <div class="form">
+            <div><label>Артикул</label><input id="jArticle" placeholder="R-585-0010"></div>
+            <div><label>Название</label><input id="jName" placeholder="Кольцо"></div>
+            <div><label>Категория</label><select id="jCategory"></select></div>
+            <div><label>Металл</label><select id="jMetal" onchange="syncHallmarkHint()"></select></div>
+            <div><label id="jHallmarkLabel">Проба</label><input id="jHallmark" type="number" placeholder="585"></div>
+            <div><label>Вес, г</label><input id="jWeight" type="number" step="0.01" placeholder="2.50"></div>
+            <div><label>Размер (необяз.)</label><input id="jSize" type="number" step="0.5" placeholder="17.0"></div>
+            <div><label>Вставка (необяз.)</label><input id="jStone" placeholder="бриллиант"></div>
+            <div><label>Цена, ₽</label><input id="jPrice" type="number" step="0.01" placeholder="19900"></div>
+            <div><label>Остаток, шт.</label><input id="jStock" type="number" min="0" placeholder="5"></div>
+        </div>
+        <div class="row" style="justify-content:flex-end">
+            <button class="btn light" onclick="closeModal('jewelryModal')">Отмена</button>
+            <button class="btn" onclick="saveJewelry()">Сохранить</button>
+        </div>
+    </div>
+</div>
 
 <div id="toast"></div>
 
@@ -226,31 +333,51 @@
         GOLD: 'Золото', WHITE_GOLD: 'Белое золото', ROSE_GOLD: 'Розовое золото',
         SILVER: 'Серебро', PLATINUM: 'Платина'
     };
+    const HALLMARKS = {
+        GOLD: '375, 500, 585, 750, 958, 999',
+        WHITE_GOLD: '375, 500, 585, 750, 958, 999',
+        ROSE_GOLD: '375, 500, 585, 750, 958, 999',
+        SILVER: '800, 830, 875, 925, 960, 999',
+        PLATINUM: '585, 850, 900, 950'
+    };
     const STATUSES = {
         NEW: 'Новый', CONFIRMED: 'Подтверждён', PAID: 'Оплачен', SHIPPED: 'Отправлен',
         DELIVERED: 'Доставлен', CANCELLED: 'Отменён', RETURNED: 'Возвращён'
     };
-    const ACTIONS = {
-        CONFIRMED: 'Подтвердить', PAID: 'Оплатить', SHIPPED: 'Отправить',
-        DELIVERED: 'Доставлен', CANCELLED: 'Отменить', RETURNED: 'Вернуть'
-    };
-    const NEXT = {
-        NEW: ['CONFIRMED', 'CANCELLED'], CONFIRMED: ['PAID', 'CANCELLED'], PAID: ['SHIPPED', 'CANCELLED'],
+    const NEXT_MANAGER = {
+        NEW: ['CONFIRMED'], CONFIRMED: ['PAID'], PAID: ['SHIPPED'],
         SHIPPED: ['DELIVERED'], DELIVERED: ['RETURNED'], CANCELLED: [], RETURNED: []
     };
+    const ACTIONS = {
+        CONFIRMED: 'Подтвердить', PAID: 'Отметить оплату', SHIPPED: 'Отправить',
+        DELIVERED: 'Доставлен', RETURNED: 'Оформить возврат'
+    };
+    const CANCELLABLE = ['NEW', 'CONFIRMED', 'PAID'];
 
-    let cart = [];
-    let user = JSON.parse(localStorage.getItem('user') || 'null');
     let authUser = null;
+    let categoriesCache = [];
+    let catalogCache = [];
+    let catalogPage = 0;
+    let ordersPage = 0;
     let sseSource = null;
 
-    async function api(url, method = 'GET', body) {
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[ch]);
+
+    const hasPerm = p => authUser && Array.isArray(authUser.permissions) && authUser.permissions.includes(p);
+
+    async function api(url, method = 'GET', body, retry = true) {
         const res = await fetch(url, {
             method,
             credentials: 'same-origin',
             headers: body ? { 'Content-Type': 'application/json' } : {},
             body: body ? JSON.stringify(body) : undefined
         });
+        if (res.status === 401 && retry && !url.startsWith('/api/auth/')) {
+            const ref = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' });
+            if (ref.ok) return api(url, method, body, false);
+        }
         const data = res.status === 204 ? null : await res.json().catch(() => null);
         if (!res.ok) {
             const msg = data && (data.messages ? data.messages.join(', ') : data.message);
@@ -264,10 +391,10 @@
         t.textContent = text;
         t.className = 'show' + (error ? ' error' : '');
         clearTimeout(t.timer);
-        t.timer = setTimeout(() => t.className = '', 3000);
+        t.timer = setTimeout(() => t.className = '', 3200);
     }
 
-    const money = v => Number(v).toLocaleString('ru-RU') + ' ₽';
+    const money = v => Number(v || 0).toLocaleString('ru-RU') + ' ₽';
     const icon = j => {
         const c = (j.category && j.category.name || '').toLowerCase();
         if (c.includes('серьг')) return '✧';
@@ -275,35 +402,56 @@
         return '💍';
     };
 
-    // ---------- авторизация (Spring Security + JWT cookies) ----------
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    // ---------- авторизация ----------
     function renderAuthBar() {
         const bar = document.getElementById('authBar');
         if (authUser) {
             bar.innerHTML = `
-                <span class="auth-user">${authUser.username} [${(authUser.role || []).join(', ')}]</span>
+                <span class="auth-user">${esc(authUser.username)} [${(authUser.role || []).map(esc).join(', ')}]</span>
                 <button class="btn light" onclick="authLogout()">Выйти</button>`;
         } else {
             bar.innerHTML = `
-                <input id="loginUser" placeholder="Логин (admin)" value="admin">
+                <input id="loginUser" placeholder="Логин" value="admin">
                 <input id="loginPass" type="password" placeholder="Пароль" value="admin">
-                <button class="btn" onclick="authLogin()">Войти</button>`;
+                <button class="btn" onclick="authLogin()">Войти</button>
+                <button class="btn light" onclick="openModal('regModal')">Регистрация</button>`;
         }
+
+        const canWrite = hasPerm('JEWELRY:WRITE');
+        const canReport = hasPerm('REPORT:READ');
+        const canManageOrders = hasPerm('ORDER:MANAGE');
+
+        document.getElementById('btnNewJewelry').classList.toggle('hidden', !canWrite);
+        document.getElementById('csvToolbar').classList.toggle('hidden', !canWrite);
+        document.getElementById('navReport').classList.toggle('hidden', !canReport);
+        document.getElementById('ordersFilters').classList.toggle('hidden', !canManageOrders);
+        document.getElementById('ordersTitle').textContent = canManageOrders ? 'Управление заказами' : 'Мои заказы';
     }
 
     async function checkAuth() {
         try {
             authUser = await api('/api/auth/info');
         } catch {
-            authUser = null;
+            try {
+                const ref = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' });
+                authUser = ref.ok ? await api('/api/auth/info') : null;
+            } catch {
+                authUser = null;
+            }
         }
         renderAuthBar();
         if (authUser) {
             await initFilters();
-            await loadCatalog();
+            await Promise.all([loadCatalog(), loadCart()]);
             connectSse();
         } else {
+            document.getElementById('cartCount').textContent = '0';
+            document.getElementById('catalogPager').innerHTML = '';
             document.getElementById('catalogGrid').innerHTML =
-                '<div class="box empty" style="grid-column:1/-1">Войдите вверху (например, <b>admin / admin</b>), чтобы открыть каталог</div>';
+                '<div class="box empty" style="grid-column:1/-1">Войдите вверху (<b>admin / admin</b>, <b>manager / manager</b>, <b>user / user</b>) или зарегистрируйтесь</div>';
         }
     }
 
@@ -319,32 +467,69 @@
         }
     }
 
-    async function authLogout() {
+    async function submitRegister() {
         try {
-            await api('/api/auth/logout', 'POST');
-        } catch {}
+            const username = document.getElementById('regUsername').value.trim();
+            const password = document.getElementById('regPassword').value;
+            await api('/api/auth/register', 'POST', {
+                username,
+                password,
+                fullName: document.getElementById('regFullName').value.trim(),
+                email: document.getElementById('regEmail').value.trim(),
+                phone: document.getElementById('regPhone').value.trim() || null
+            });
+            await api('/api/auth/login', 'POST', { username, password });
+            closeModal('regModal');
+            toast('Аккаунт создан, вход выполнен');
+            await checkAuth();
+        } catch (e) {
+            toast(e.message, true);
+        }
+    }
+
+    async function authLogout() {
+        try { await api('/api/auth/logout', 'POST'); } catch {}
         authUser = null;
         if (sseSource) { sseSource.close(); sseSource = null; }
         document.getElementById('sseStatus').textContent = 'Отключено';
         renderAuthBar();
+        document.getElementById('cartCount').textContent = '0';
+        document.getElementById('catalogPager').innerHTML = '';
         document.getElementById('catalogGrid').innerHTML =
             '<div class="box empty" style="grid-column:1/-1">Вы вышли из системы. Войдите снова вверху.</div>';
+        showPage('catalog');
         toast('Вы вышли');
+    }
+
+    // ---------- SSE уведомления ----------
+    function appendSse(tagClass, tagText, message) {
+        const listEl = document.getElementById('sseList');
+        if (listEl.querySelector('.meta')) listEl.innerHTML = '';
+        const item = document.createElement('div');
+        item.className = 'sse-item';
+        item.innerHTML = `<span class="sse-tag ${tagClass}">${tagText}</span>
+            <span>${new Date().toLocaleTimeString('ru-RU')} — ${esc(message)}</span>`;
+        listEl.prepend(item);
+        while (listEl.children.length > 50) listEl.removeChild(listEl.lastChild);
     }
 
     function connectSse() {
         if (sseSource) sseSource.close();
         const statusEl = document.getElementById('sseStatus');
-        const listEl = document.getElementById('sseList');
         sseSource = new EventSource('/api/reports/stream');
         sseSource.onopen = () => { statusEl.textContent = 'Подключено'; };
         sseSource.addEventListener('report-ready', e => {
-            const data = JSON.parse(e.data);
-            if (listEl.querySelector('.meta')) listEl.innerHTML = '';
-            const item = document.createElement('div');
-            item.className = 'sse-item';
-            item.textContent = `${new Date().toLocaleTimeString('ru-RU')} — Отчёт ${data.reportId} (${data.status})`;
-            listEl.prepend(item);
+            const d = JSON.parse(e.data);
+            appendSse('report', 'Отчёт', `Отчёт ${d.reportId} (${d.status})`);
+        });
+        sseSource.addEventListener('order-cancelled', e => {
+            const d = JSON.parse(e.data);
+            const ref = d.refundAmount ? `, возврат ${money(d.refundAmount)}` : '';
+            appendSse('cancel', 'Отмена', `Заказ №${d.orderId} отменил ${d.cancelledBy}: ${d.reason}${ref}`);
+        });
+        sseSource.addEventListener('low-stock', e => {
+            const d = JSON.parse(e.data);
+            appendSse('stock', 'Мало на складе', `${d.name} (${d.article}): осталось ${d.stockQuantity} шт. (порог ${d.threshold})`);
         });
         sseSource.onerror = () => { statusEl.textContent = 'Переподключение...'; };
     }
@@ -354,59 +539,173 @@
     function showPage(id) {
         document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === id));
         document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.page === id));
-        if (id === 'cart') renderCart();
+        if (id === 'cart') loadCart();
         if (id === 'orders') loadOrders();
         if (id === 'report') loadReport();
     }
 
-    // ---------- каталог, фото и CSV ----------
+    // ---------- каталог ----------
     async function initFilters() {
+        categoriesCache = await api('/api/categories');
         const fCat = document.getElementById('fCategory');
+        const jCat = document.getElementById('jCategory');
+        fCat.innerHTML = '<option value="">Все</option>' +
+            categoriesCache.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+        jCat.innerHTML = categoriesCache.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+
         const fMet = document.getElementById('fMetal');
-        if (fCat.options.length <= 1) {
-            const cats = await api('/api/categories');
-            fCat.innerHTML += cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-        }
-        if (fMet.options.length <= 1) {
-            fMet.innerHTML += Object.entries(METALS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-        }
+        const jMet = document.getElementById('jMetal');
+        const metalOpts = Object.entries(METALS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+        fMet.innerHTML = '<option value="">Любой</option>' + metalOpts;
+        jMet.innerHTML = metalOpts;
     }
 
     async function loadCatalog() {
+        if (!authUser) return;
         const params = new URLSearchParams();
         const add = (key, id) => { const v = document.getElementById(id).value; if (v) params.append(key, v); };
         add('categoryId', 'fCategory'); add('metal', 'fMetal'); add('hallmark', 'fHallmark');
         add('size', 'fSize'); add('minPrice', 'fMin'); add('maxPrice', 'fMax');
-        params.append('pageSize', 100);
+        if (document.getElementById('fLowStock').checked) params.append('lowStock', 'true');
+        params.append('page', catalogPage);
+        params.append('pageSize', 12);
         try {
             const page = await api('/api/jewelry?' + params);
-            const list = page.content;
+            catalogCache = page.content || [];
             const grid = document.getElementById('catalogGrid');
-            if (!list.length) { grid.innerHTML = '<div class="empty">Ничего не найдено</div>'; return; }
-            grid.innerHTML = list.map(j => `
+            if (!catalogCache.length) {
+                grid.innerHTML = '<div class="box empty" style="grid-column:1/-1">Ничего не найдено</div>';
+                document.getElementById('catalogPager').innerHTML = '';
+                return;
+            }
+            const canWrite = hasPerm('JEWELRY:WRITE');
+            const canDelete = hasPerm('JEWELRY:DELETE');
+            grid.innerHTML = catalogCache.map(j => {
+                const discontinued = j.status === 'DISCONTINUED';
+                const canBuy = !discontinued && j.stockQuantity > 0;
+                return `
                 <div class="card">
                     <div class="pic ${j.metal}">
-                        ${j.photoUrl ? `<img src="${j.photoUrl}" alt="${j.name}">` : icon(j)}
-                        <label class="pic-upload" title="Загрузить JPG/PNG">
-                            📷 Фото
-                            <input type="file" accept=".jpg,.jpeg,.png" style="display:none"
-                                onchange="uploadPhoto(${j.id}, this)">
-                        </label>
+                        ${j.photoUrl ? `<img src="${esc(j.photoUrl)}" alt="${esc(j.name)}">` : icon(j)}
+                        ${canWrite ? `<div class="pic-actions">
+                            <label class="pic-btn" title="Загрузить JPG/PNG">
+                                📷 Фото
+                                <input type="file" accept=".jpg,.jpeg,.png" style="display:none"
+                                    onchange="uploadPhoto(${j.id}, this)">
+                            </label>
+                            ${j.photoUrl ? `<button class="pic-btn del" title="Удалить фото" onclick="deletePhoto(${j.id})">🗑</button>` : ''}
+                        </div>` : ''}
                     </div>
                     <div class="info">
-                        <div class="name">${j.name}</div>
-                        <div class="meta">${METALS[j.metal]}, проба ${j.hallmark} · ${j.weightGrams} г</div>
-                        <div class="meta">${j.size ? 'Размер ' + j.size + ' · ' : ''}${j.stone ? 'Вставка: ' + j.stone : 'Без вставки'}</div>
-                        <div class="meta">Арт. ${j.article} · в наличии ${j.stockQuantity} шт.</div>
+                        <div class="row">
+                            <div class="name">${esc(j.name)}</div>
+                            ${discontinued ? '<span class="status DISCONTINUED">Снято</span>' : ''}
+                        </div>
+                        <div class="meta">${METALS[j.metal] || j.metal}, проба ${j.hallmark} · ${j.weightGrams} г</div>
+                        <div class="meta">${j.size ? 'Размер ' + j.size + ' · ' : ''}${j.stone ? 'Вставка: ' + esc(j.stone) : 'Без вставки'}</div>
+                        <div class="meta ${j.stockQuantity <= 2 && !discontinued ? 'low-stock' : ''}">
+                            Арт. ${esc(j.article)} · в наличии ${j.stockQuantity} шт.
+                        </div>
                         <div class="row">
                             <div class="price">${money(j.price)}</div>
-                            <button class="btn" ${j.stockQuantity > 0 ? '' : 'disabled'}
-                                onclick='addToCart(${JSON.stringify(j).replace(/'/g, "&#39;")})'>
-                                ${j.stockQuantity > 0 ? 'В корзину' : 'Нет'}
+                            <button class="btn" ${canBuy ? '' : 'disabled'} onclick="addToCart(${j.id})">
+                                ${discontinued ? 'Снято' : (j.stockQuantity > 0 ? 'В корзину' : 'Нет')}
                             </button>
                         </div>
+                        ${(canWrite || canDelete) ? `<div class="row" style="justify-content:flex-start;margin-top:6px">
+                            ${canWrite ? `<button class="btn light small" onclick="openJewelryModal(${j.id})">Изменить</button>` : ''}
+                            ${(canDelete && !discontinued) ? `<button class="btn danger small" onclick="discontinueJewelry(${j.id})">Снять с продажи</button>` : ''}
+                        </div>` : ''}
                     </div>
-                </div>`).join('');
+                </div>`;
+            }).join('');
+
+            renderPager('catalogPager', page, p => { catalogPage = p; loadCatalog(); });
+        } catch (e) { toast(e.message, true); }
+    }
+
+    function renderPager(elId, page, onPage) {
+        const el = document.getElementById(elId);
+        if (!page || page.totalPages <= 1) { el.innerHTML = ''; return; }
+        const cur = page.number;
+        el.innerHTML = '';
+        const prev = document.createElement('button');
+        prev.className = 'btn light small';
+        prev.textContent = '← Назад';
+        prev.disabled = cur <= 0;
+        prev.onclick = () => onPage(cur - 1);
+
+        const info = document.createElement('span');
+        info.className = 'meta';
+        info.textContent = `Страница ${cur + 1} из ${page.totalPages} (всего ${page.totalElements})`;
+
+        const next = document.createElement('button');
+        next.className = 'btn light small';
+        next.textContent = 'Вперёд →';
+        next.disabled = cur + 1 >= page.totalPages;
+        next.onclick = () => onPage(cur + 1);
+
+        el.append(prev, info, next);
+    }
+
+    function syncHallmarkHint() {
+        const m = document.getElementById('jMetal').value;
+        document.getElementById('jHallmarkLabel').textContent = `Проба (${HALLMARKS[m] || ''})`;
+    }
+
+    function openJewelryModal(id) {
+        const item = id ? catalogCache.find(x => x.id === id) : null;
+        document.getElementById('jModalTitle').textContent = item ? `Редактирование №${item.id}` : 'Новое изделие';
+        document.getElementById('jId').value = item ? item.id : '';
+        document.getElementById('jArticle').value = item ? item.article : '';
+        document.getElementById('jName').value = item ? item.name : '';
+        document.getElementById('jCategory').value = item && item.category ? item.category.id : (categoriesCache[0]?.id || '');
+        document.getElementById('jMetal').value = item ? item.metal : 'GOLD';
+        document.getElementById('jHallmark').value = item ? item.hallmark : 585;
+        document.getElementById('jWeight').value = item ? item.weightGrams : '';
+        document.getElementById('jSize').value = item && item.size != null ? item.size : '';
+        document.getElementById('jStone').value = item && item.stone ? item.stone : '';
+        document.getElementById('jPrice').value = item ? item.price : '';
+        document.getElementById('jStock').value = item ? item.stockQuantity : 1;
+        syncHallmarkHint();
+        openModal('jewelryModal');
+    }
+
+    async function saveJewelry() {
+        const id = document.getElementById('jId').value;
+        const sizeVal = document.getElementById('jSize').value;
+        const stoneVal = document.getElementById('jStone').value.trim();
+        const body = {
+            article: document.getElementById('jArticle').value.trim(),
+            name: document.getElementById('jName').value.trim(),
+            categoryId: Number(document.getElementById('jCategory').value),
+            metal: document.getElementById('jMetal').value,
+            hallmark: Number(document.getElementById('jHallmark').value),
+            weightGrams: Number(document.getElementById('jWeight').value),
+            size: sizeVal ? Number(sizeVal) : null,
+            stone: stoneVal || null,
+            price: Number(document.getElementById('jPrice').value),
+            stockQuantity: Number(document.getElementById('jStock').value)
+        };
+        try {
+            if (id) {
+                await api(`/api/jewelry/${id}`, 'PUT', body);
+                toast('Изделие обновлено');
+            } else {
+                await api('/api/jewelry', 'POST', body);
+                toast('Изделие добавлено');
+            }
+            closeModal('jewelryModal');
+            loadCatalog();
+        } catch (e) { toast(e.message, true); }
+    }
+
+    async function discontinueJewelry(id) {
+        if (!confirm('Снять изделие с продажи?')) return;
+        try {
+            await api(`/api/jewelry/${id}`, 'DELETE');
+            toast('Изделие снято с продажи');
+            loadCatalog();
         } catch (e) { toast(e.message, true); }
     }
 
@@ -434,6 +733,15 @@
         }
     }
 
+    async function deletePhoto(id) {
+        if (!confirm('Удалить фото изделия?')) return;
+        try {
+            await api(`/api/jewelry/${id}/photo`, 'DELETE');
+            toast('Фото удалено');
+            loadCatalog();
+        } catch (e) { toast(e.message, true); }
+    }
+
     async function importCsv() {
         const input = document.getElementById('csvFile');
         const file = input.files[0];
@@ -459,120 +767,154 @@
     }
 
     function resetFilters() {
-        document.querySelectorAll('.filters input, .filters select').forEach(el => el.value = '');
+        document.querySelectorAll('#catalog .filters input, #catalog .filters select').forEach(el => {
+            if (el.type === 'checkbox') el.checked = false;
+            else el.value = '';
+        });
+        catalogPage = 0;
         loadCatalog();
     }
 
-    // ---------- корзина ----------
-    function addToCart(j) {
-        const item = cart.find(i => i.jewelry.id === j.id);
-        if (item) {
-            if (item.quantity >= j.stockQuantity) { toast('Больше нет на складе', true); return; }
-            item.quantity++;
-        } else {
-            cart.push({ jewelry: j, quantity: 1 });
-        }
-        updateCartCount();
-        toast('Добавлено: ' + j.name);
-    }
-
-    function changeQty(id, delta) {
-        const item = cart.find(i => i.jewelry.id === id);
-        item.quantity += delta;
-        if (item.quantity > item.jewelry.stockQuantity) item.quantity = item.jewelry.stockQuantity;
-        if (item.quantity <= 0) cart = cart.filter(i => i !== item);
-        updateCartCount();
-        renderCart();
-    }
-
-    function updateCartCount() {
-        document.getElementById('cartCount').textContent = cart.reduce((s, i) => s + i.quantity, 0);
-    }
-
-    function renderCart() {
+    // ---------- серверная корзина (/api/cart) ----------
+    async function loadCart() {
+        if (!authUser) return;
         const box = document.getElementById('cartBox');
-        if (!cart.length) {
-            box.innerHTML = '<div class="empty">Корзина пуста — загляните в каталог</div>';
-        } else {
-            const total = cart.reduce((s, i) => s + i.jewelry.price * i.quantity, 0);
-            box.innerHTML = `<table>
-                <tr><th>Изделие</th><th>Цена</th><th>Кол-во</th><th>Сумма</th></tr>
-                ${cart.map(i => `<tr>
-                    <td>${i.jewelry.name}</td>
-                    <td>${money(i.jewelry.price)}</td>
-                    <td><button class="btn light" onclick="changeQty(${i.jewelry.id},-1)">−</button>
-                        ${i.quantity}
-                        <button class="btn light" onclick="changeQty(${i.jewelry.id},1)">+</button></td>
-                    <td>${money(i.jewelry.price * i.quantity)}</td></tr>`).join('')}
-                <tr><td colspan="3"><b>Итого</b></td><td><b>${money(total)}</b></td></tr>
-            </table>`;
-        }
-        document.getElementById('userInfo').textContent = user
-            ? `Вы вошли как ${user.fullName} (ID ${user.id})`
-            : 'Зарегистрируйтесь, чтобы оформить заказ';
-    }
-
-    function setUser(u) {
-        user = u;
-        localStorage.setItem('user', JSON.stringify(u));
-        renderCart();
-    }
-
-    async function register() {
         try {
-            const u = await api('/api/users', 'POST', {
-                fullName: document.getElementById('uName').value,
-                email: document.getElementById('uEmail').value,
-                phone: document.getElementById('uPhone').value
-            });
-            setUser(u);
-            toast('Вы зарегистрированы, ваш ID: ' + u.id);
+            const cart = await api('/api/cart');
+            document.getElementById('cartCount').textContent = cart.totalQuantity || 0;
+            if (!cart.items || !cart.items.length) {
+                box.innerHTML = '<div class="empty">Корзина пуста — загляните в каталог</div>';
+                return;
+            }
+            box.innerHTML = `<table>
+                <tr><th>Изделие</th><th>Цена</th><th>Кол-во</th><th>Сумма</th><th></th></tr>
+                ${cart.items.map(i => `<tr>
+                    <td>
+                        ${esc(i.name)} <span class="meta">(${esc(i.article)})</span>
+                        ${i.available ? '' : '<div class="low-stock">Недоступно или остаток меньше (' + i.stockQuantity + ' шт.)</div>'}
+                    </td>
+                    <td>${money(i.price)}</td>
+                    <td>
+                        <button class="btn light small" onclick="updateCartQty(${i.jewelryId}, ${i.quantity - 1})">−</button>
+                        <span style="margin:0 6px">${i.quantity}</span>
+                        <button class="btn light small" onclick="updateCartQty(${i.jewelryId}, ${i.quantity + 1})">+</button>
+                    </td>
+                    <td>${money(i.subtotal)}</td>
+                    <td><button class="btn danger small" onclick="removeCartItem(${i.jewelryId})">Удалить</button></td>
+                </tr>`).join('')}
+                <tr><td colspan="3"><b>Итого (${cart.totalQuantity} шт.)</b></td><td colspan="2"><b>${money(cart.totalAmount)}</b></td></tr>
+            </table>`;
+        } catch (e) {
+            box.innerHTML = '<div class="empty">Не удалось загрузить корзину</div>';
+        }
+    }
+
+    async function addToCart(jewelryId) {
+        try {
+            const cart = await api('/api/cart/items', 'POST', { jewelryId, quantity: 1 });
+            document.getElementById('cartCount').textContent = cart.totalQuantity || 0;
+            toast('Добавлено в корзину');
         } catch (e) { toast(e.message, true); }
     }
 
-    function loginById() {
-        const id = Number(document.getElementById('uId').value);
-        if (!id) { toast('Введите ID', true); return; }
-        setUser({ id, fullName: 'покупатель №' + id });
-        toast('Готово');
+    async function updateCartQty(jewelryId, quantity) {
+        try {
+            if (quantity <= 0) {
+                await removeCartItem(jewelryId);
+                return;
+            }
+            await api(`/api/cart/items/${jewelryId}`, 'PUT', { quantity });
+            await loadCart();
+        } catch (e) { toast(e.message, true); }
+    }
+
+    async function removeCartItem(jewelryId) {
+        try {
+            await api(`/api/cart/items/${jewelryId}`, 'DELETE');
+            await loadCart();
+        } catch (e) { toast(e.message, true); }
+    }
+
+    async function clearCart() {
+        try {
+            await api('/api/cart', 'DELETE');
+            toast('Корзина очищена');
+            await loadCart();
+        } catch (e) { toast(e.message, true); }
     }
 
     async function checkout() {
-        if (!user) { toast('Сначала зарегистрируйтесь', true); return; }
-        if (!cart.length) { toast('Корзина пуста', true); return; }
+        const deliveryAddress = document.getElementById('address').value.trim();
+        if (!deliveryAddress) { toast('Укажите адрес доставки', true); return; }
         try {
-            const order = await api('/api/orders', 'POST', {
-                userId: user.id,
-                deliveryAddress: document.getElementById('address').value,
-                items: cart.map(i => ({ jewelryId: i.jewelry.id, quantity: i.quantity }))
-            });
-            cart = [];
-            updateCartCount();
+            const order = await api('/api/cart/checkout', 'POST', { deliveryAddress });
             toast('Заказ №' + order.id + ' оформлен на ' + money(order.totalAmount));
-            loadCatalog();
+            document.getElementById('address').value = '';
+            await Promise.all([loadCart(), loadCatalog()]);
             showPage('orders');
         } catch (e) { toast(e.message, true); }
     }
 
     // ---------- заказы ----------
+    function resetOrderFilters() {
+        document.getElementById('oStatus').value = '';
+        document.getElementById('oUserId').value = '';
+        document.getElementById('oFrom').value = '';
+        document.getElementById('oTo').value = '';
+        ordersPage = 0;
+        loadOrders();
+    }
+
     async function loadOrders() {
         const box = document.getElementById('ordersBox');
-        if (!user) { box.innerHTML = '<div class="box empty">Войдите на странице корзины, чтобы увидеть заказы</div>'; return; }
+        const pager = document.getElementById('ordersPager');
+        if (!authUser) {
+            box.innerHTML = '<div class="box empty">Войдите в систему, чтобы увидеть заказы</div>';
+            pager.innerHTML = '';
+            return;
+        }
         try {
-            const orders = await api(`/api/users/${user.id}/orders`);
-            if (!orders.length) { box.innerHTML = '<div class="box empty">Заказов пока нет</div>'; return; }
+            const canManage = hasPerm('ORDER:MANAGE');
+            let orders = [];
+            if (canManage) {
+                const params = new URLSearchParams();
+                const add = (k, id) => { const v = document.getElementById(id).value; if (v) params.append(k, v); };
+                add('status', 'oStatus'); add('userId', 'oUserId'); add('from', 'oFrom'); add('to', 'oTo');
+                params.append('page', ordersPage);
+                params.append('pageSize', 10);
+                const page = await api('/api/orders?' + params);
+                orders = page.content || [];
+                renderPager('ordersPager', page, p => { ordersPage = p; loadOrders(); });
+            } else {
+                orders = await api(`/api/users/${authUser.id}/orders`);
+                pager.innerHTML = '';
+            }
+
+            if (!orders.length) {
+                box.innerHTML = '<div class="box empty">Заказов пока нет</div>';
+                return;
+            }
             box.innerHTML = orders.map(o => `
                 <div class="box">
                     <div class="row">
-                        <b>Заказ №${o.id}</b>
-                        <span class="status ${o.status}">${STATUSES[o.status]}</span>
+                        <b>Заказ №${o.id} ${canManage ? `<span class="meta">· Покупатель #${o.userId}</span>` : ''}</b>
+                        <span class="status ${o.status}">${STATUSES[o.status] || o.status}</span>
                     </div>
-                    <p class="meta">${new Date(o.createdAt).toLocaleString('ru-RU')} · ${o.deliveryAddress}</p>
-                    <table>${o.items.map(i => `<tr><td>${i.jewelryName}</td><td>${i.quantity} шт.</td><td>${money(i.subtotal)}</td></tr>`).join('')}
-                        <tr><td colspan="2"><b>Итого</b></td><td><b>${money(o.totalAmount)}</b></td></tr></table>
+                    <p class="meta">${new Date(o.createdAt).toLocaleString('ru-RU')} · ${esc(o.deliveryAddress)}</p>
+                    ${o.cancelReason ? `<p class="meta" style="color:var(--danger)">
+                        Причина отмены: ${esc(o.cancelReason)}
+                        ${o.cancelledBy ? ' · отменил: ' + esc(o.cancelledBy) : ''}
+                        ${o.refundAmount ? ' · к возврату: ' + money(o.refundAmount) : ''}
+                    </p>` : ''}
+                    <table>${o.items.map(i => `<tr><td>${esc(i.jewelryName)}</td><td>${i.quantity} шт.</td><td>${money(i.subtotal)}</td></tr>`).join('')}
+                        <tr><td colspan="2"><b>Итого</b></td><td><b>${money(o.totalAmount)}</b></td></tr>
+                    </table>
                     <div class="row" style="justify-content:flex-start;margin-top:12px">
-                        ${NEXT[o.status].map(s => `<button class="btn ${s === 'CANCELLED' || s === 'RETURNED' ? 'light' : ''}"
-                            onclick="changeStatus(${o.id},'${s}')">${ACTIONS[s]}</button>`).join('')}
+                        ${canManage ? (NEXT_MANAGER[o.status] || []).map(s =>
+                            `<button class="btn small ${s === 'RETURNED' ? 'light' : ''}" onclick="changeStatus(${o.id},'${s}')">${ACTIONS[s]}</button>`
+                        ).join('') : ''}
+                        ${CANCELLABLE.includes(o.status) ?
+                            `<button class="btn danger small" onclick="cancelOrder(${o.id})">Отменить заказ</button>` : ''}
                     </div>
                 </div>`).join('');
         } catch (e) { box.innerHTML = ''; toast(e.message, true); }
@@ -581,35 +923,99 @@
     async function changeStatus(id, status) {
         try {
             await api(`/api/orders/${id}/status`, 'PUT', { status });
-            toast('Статус: ' + STATUSES[status]);
+            toast('Статус: ' + (STATUSES[status] || status));
             loadOrders();
             loadCatalog();
         } catch (e) { toast(e.message, true); }
     }
 
-    // ---------- отчёт ----------
+    async function cancelOrder(id) {
+        const reason = prompt('Укажите причину отмены заказа:', 'Передумал');
+        if (reason === null) return;
+        if (!reason.trim()) { toast('Причина отмены обязательна', true); return; }
+        try {
+            await api(`/api/orders/${id}/cancel`, 'POST', { reason: reason.trim() });
+            toast(`Заказ №${id} отменён`);
+            loadOrders();
+            loadCatalog();
+        } catch (e) { toast(e.message, true); }
+    }
+
+    // ---------- отчёты и аналитика ----------
+    function exportSales(format) {
+        const params = new URLSearchParams({ format });
+        const from = document.getElementById('rFrom').value;
+        const to = document.getElementById('rTo').value;
+        if (from) params.append('from', from);
+        if (to) params.append('to', to);
+        window.location.href = '/api/reports/sales/export?' + params;
+    }
+
     async function loadReport() {
+        if (!hasPerm('REPORT:READ')) return;
         const params = new URLSearchParams();
-        const from = document.getElementById('rFrom').value, to = document.getElementById('rTo').value;
+        const from = document.getElementById('rFrom').value;
+        const to = document.getElementById('rTo').value;
+        const days = Math.max(1, Number(document.getElementById('rDays').value) || 30);
         if (from) params.append('from', from);
         if (to) params.append('to', to);
         try {
-            const r = await api('/api/reports/sales?' + params);
-            const max = Math.max(1, ...Object.values(r.revenueByMetal).map(Number));
+            const [r, top, abc, forecast] = await Promise.all([
+                api('/api/reports/sales?' + params),
+                api('/api/analytics/top-products?' + params + '&limit=5'),
+                api('/api/analytics/abc?' + params),
+                api('/api/analytics/stock-forecast?days=' + days)
+            ]);
+
+            const revValues = Object.values(r.revenueByMetal || {}).map(Number);
+            const max = Math.max(1, ...revValues);
             document.getElementById('reportBox').innerHTML = `
                 <div class="stats">
-                    <div class="stat">Заказов<b>${r.ordersCount}</b></div>
+                    <div class="stat">Оплаченных заказов<b>${r.ordersCount}</b></div>
                     <div class="stat">Выручка<b>${money(r.revenue)}</b></div>
                     <div class="stat">Средний чек<b>${money(r.averageCheck)}</b></div>
                 </div>
                 <div class="box">
-                    <h3 style="margin-top:0">По металлам</h3>
-                    ${Object.keys(r.revenueByMetal).length ? `<table>
+                    <h3 style="margin-top:0">Выручка по металлам</h3>
+                    ${Object.keys(r.revenueByMetal || {}).length ? `<table>
                         <tr><th>Металл</th><th>Выручка</th><th>Продано, г</th><th style="width:40%"></th></tr>
                         ${Object.entries(r.revenueByMetal).map(([m, v]) => `<tr>
-                            <td>${METALS[m]}</td><td>${money(v)}</td><td>${r.weightSoldByMetal[m] || 0}</td>
-                            <td><div class="bar" style="width:${v / max * 100}%"></div></td></tr>`).join('')}
-                    </table>` : '<div class="empty">Продаж пока нет. В отчёт попадают оплаченные, отправленные и доставленные заказы.</div>'}
+                            <td>${METALS[m] || m}</td><td>${money(v)}</td><td>${r.weightSoldByMetal[m] || 0}</td>
+                            <td><div class="bar" style="width:${(Number(v) / max * 100).toFixed(1)}%"></div></td></tr>`).join('')}
+                    </table>` : '<div class="empty">Продаж за период пока нет (учитываются оплаченные, отправленные и доставленные заказы).</div>'}
+                </div>`;
+
+            document.getElementById('analyticsBox').innerHTML = `
+                <div class="box">
+                    <h3 style="margin-top:0">Топ изделий по выручке</h3>
+                    ${top.length ? `<table>
+                        <tr><th>Артикул</th><th>Изделие</th><th>Категория</th><th>Продано</th><th>Выручка</th></tr>
+                        ${top.map(t => `<tr>
+                            <td>${esc(t.article)}</td><td>${esc(t.name)}</td><td>${esc(t.category)}</td>
+                            <td>${t.quantitySold} шт.</td><td>${money(t.revenue)}</td></tr>`).join('')}
+                    </table>` : '<div class="empty">Нет данных</div>'}
+                </div>
+                <div class="box">
+                    <h3 style="margin-top:0">ABC-анализ ассортимента</h3>
+                    ${abc.length ? `<table>
+                        <tr><th>Класс</th><th>Артикул</th><th>Изделие</th><th>Выручка</th><th>Доля</th><th>Накопительно</th></tr>
+                        ${abc.map(a => `<tr>
+                            <td><span class="status ABC-${esc(a.abcClass)}">${esc(a.abcClass)}</span></td>
+                            <td>${esc(a.article)}</td><td>${esc(a.name)}</td>
+                            <td>${money(a.revenue)}</td><td>${a.sharePercent}%</td><td>${a.cumulativePercent}%</td></tr>`).join('')}
+                    </table>` : '<div class="empty">Нет данных</div>'}
+                </div>
+                <div class="box">
+                    <h3 style="margin-top:0">Прогноз исчерпания остатков (за ${days} дн.)</h3>
+                    ${forecast.length ? `<table>
+                        <tr><th>Артикул</th><th>Изделие</th><th>Остаток</th><th>Продано</th><th>В день</th><th>Хватит дней</th><th>Дата</th></tr>
+                        ${forecast.map(f => `<tr>
+                            <td>${esc(f.article)}</td>
+                            <td>${esc(f.name)} ${f.lowStock ? '<span class="status CANCELLED">Мало</span>' : ''}</td>
+                            <td>${f.stockQuantity} шт.</td><td>${f.soldInPeriod} шт.</td><td>${f.avgSoldPerDay}</td>
+                            <td>${f.daysLeft != null ? f.daysLeft : '—'}</td>
+                            <td>${f.forecastDate || 'нет продаж'}</td></tr>`).join('')}
+                    </table>` : '<div class="empty">Нет данных</div>'}
                 </div>`;
         } catch (e) { toast(e.message, true); }
     }
