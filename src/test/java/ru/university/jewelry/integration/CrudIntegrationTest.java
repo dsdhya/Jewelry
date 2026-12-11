@@ -217,6 +217,41 @@ class CrudIntegrationTest {
         mockMvc.perform(get("/api/users/{id}", userId)).andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("Экспорт отчёта по продажам в CSV")
+    void exportSalesCsv() throws Exception {
+        Category category = categoryRepository.save(Category.builder().name("Подвески").build());
+        Jewelry jewelry = jewelryRepository.save(sampleJewelry(category, "P-585-3001", 4));
+        long userId = idOf(mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Сидорова Мария\",\"email\":\"maria@example.com\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long orderId = idOf(mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + userId + ",\"deliveryAddress\":\"Казань\","
+                                + "\"items\":[{\"jewelryId\":" + jewelry.getId() + ",\"quantity\":1}]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        // в отчёт попадают только оплаченные заказы
+        for (String s : new String[] { "CONFIRMED", "PAID" }) {
+            mockMvc.perform(put("/api/orders/{id}/status", orderId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"status\":\"" + s + "\"}"))
+                    .andExpect(status().isOk());
+        }
+
+        var response = mockMvc.perform(get("/api/reports/sales/export"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse();
+
+        assertThat(response.getContentType()).startsWith("text/csv");
+        assertThat(response.getHeader("Content-Disposition")).contains("attachment").contains(".csv");
+        String csv = new String(response.getContentAsByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).contains("Количество заказов;1")
+                .contains("Выручка, руб.;10000,00")
+                .contains("Сидорова Мария")
+                .contains("GOLD;10000,00");
+    }
+
     private Jewelry sampleJewelry(Category category, String article, int stock) {
         return Jewelry.builder()
                 .article(article)
