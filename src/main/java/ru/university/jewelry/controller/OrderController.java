@@ -3,6 +3,7 @@ package ru.university.jewelry.controller;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
 import lombok.RequiredArgsConstructor;
@@ -20,36 +21,43 @@ public class OrderController implements OrderApi {
     private final OrderService service;
 
     @Override
+    @PreAuthorize("hasAuthority('ORDER:WRITE')")
     public OrderResponse create(CreateOrderRequest request) {
         return service.create(request);
     }
 
     @Override
+    @PreAuthorize("hasAuthority('ORDER:READ')")
     public List<OrderResponse> getAll() {
         return service.findAll();
     }
 
     @Override
+    @PreAuthorize("hasAuthority('ORDER:READ')")
     public OrderResponse get(Long id) {
         return service.findById(id);
     }
 
     @Override
+    @PreAuthorize("hasAuthority('ORDER:READ')")
     public List<OrderResponse> getByUser(Long userId) {
         return service.findByUser(userId);
     }
 
     @Override
+    @PreAuthorize("hasAuthority('ORDER:WRITE')")
     public OrderResponse update(Long id, UpdateOrderRequest request) {
         return service.update(id, request);
     }
 
     @Override
+    @PreAuthorize("hasAuthority('ORDER:WRITE')")
     public OrderResponse changeStatus(Long id, ChangeOrderStatusRequest request) {
         return service.changeStatus(id, request.status());
     }
 
     @Override
+    @PreAuthorize("hasAuthority('ORDER:DELETE')")
     public ResponseEntity<Void> delete(Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();

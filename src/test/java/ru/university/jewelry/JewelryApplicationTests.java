@@ -2,6 +2,7 @@ package ru.university.jewelry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -103,6 +104,39 @@ class JewelryApplicationTests {
         // после выхода refresh больше не работает
         mockMvc.perform(post("/api/auth/refresh").cookie(newRefreshCookie))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private Cookie loginAs(String username) throws Exception {
+        return mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + username + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("access_token");
+    }
+
+    @Test
+    void rolesRestrictAccess() throws Exception {
+        // USER: только чтение каталога, без изменения, удаления, отчётов и управления пользователями
+        Cookie user = loginAs("user");
+        mockMvc.perform(get("/api/jewelry").cookie(user)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/jewelry/1").cookie(user)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/reports/sales").cookie(user)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/users").cookie(user)).andExpect(status().isForbidden());
+
+        // MANAGER: видит отчёты и пользователей, но не может удалять изделия и управлять ролями
+        Cookie manager = loginAs("manager");
+        mockMvc.perform(get("/api/reports/sales").cookie(manager)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/users").cookie(manager)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/jewelry/1").cookie(manager)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/roles").cookie(manager)).andExpect(status().isForbidden());
+
+        // ADMIN: всё
+        Cookie admin = loginAs("admin");
+        mockMvc.perform(get("/api/roles").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/permissions").cookie(admin)).andExpect(status().isOk());
+
+        // без входа: 401
+        mockMvc.perform(get("/api/jewelry")).andExpect(status().isUnauthorized());
     }
 
     @Test

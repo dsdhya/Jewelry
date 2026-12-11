@@ -2,6 +2,7 @@ package ru.university.jewelry.controller;
 
 import java.time.LocalDate;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ public class ReportController implements ReportApi {
     private final ReportService service;
 
     @Override
+    @PreAuthorize("hasAuthority('REPORT:READ')")
     public SalesReportDTO sales(LocalDate from, LocalDate to) {
         return service.sales(from, to);
     }

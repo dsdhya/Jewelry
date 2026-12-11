@@ -1,16 +1,19 @@
 package ru.university.jewelry.config;
 
 import java.math.BigDecimal;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import ru.university.jewelry.dto.JewelryRequest;
 import ru.university.jewelry.dto.UserRequest;
 import ru.university.jewelry.model.Category;
@@ -25,10 +28,36 @@ import ru.university.jewelry.repository.UserRepository;
 import ru.university.jewelry.service.JewelryService;
 import ru.university.jewelry.service.UserService;
 
+// начальные данные: права, роли, пользователи, демо-каталог.
+// Запуск идемпотентный: недостающие права/роли/пользователи создаются, существующие не трогаются.
+@Slf4j
 @Component
 @RequiredArgsConstructor
 @Profile("!test")
 public class DataInitializer implements CommandLineRunner {
+
+    // все права системы: ресурс -> операции
+    private static final Map<String, List<String>> PERMISSIONS = new LinkedHashMap<>();
+    // права каждой роли по умолчанию (в формате РЕСУРС:ОПЕРАЦИЯ)
+    private static final Map<String, Set<String>> ROLE_PERMISSIONS = new LinkedHashMap<>();
+
+    static {
+        PERMISSIONS.put("jewelry", List.of("read", "write", "delete"));
+        PERMISSIONS.put("category", List.of("read", "write", "delete"));
+        PERMISSIONS.put("order", List.of("read", "write", "delete"));
+        PERMISSIONS.put("user", List.of("read", "write", "delete"));
+        PERMISSIONS.put("role", List.of("read", "write", "delete"));
+        PERMISSIONS.put("report", List.of("read"));
+
+        ROLE_PERMISSIONS.put("USER", Set.of(
+                "JEWELRY:READ", "CATEGORY:READ", "ORDER:READ", "ORDER:WRITE"));
+        ROLE_PERMISSIONS.put("MODERATOR", Set.of(
+                "JEWELRY:READ", "JEWELRY:WRITE", "CATEGORY:READ", "CATEGORY:WRITE", "ORDER:READ"));
+        ROLE_PERMISSIONS.put("MANAGER", Set.of(
+                "JEWELRY:READ", "JEWELRY:WRITE", "CATEGORY:READ", "CATEGORY:WRITE",
+                "ORDER:READ", "ORDER:WRITE", "ORDER:DELETE", "USER:READ", "REPORT:READ"));
+        ROLE_PERMISSIONS.put("ADMIN", null); // null = все права
+    }
 
     private final CategoryRepository categoryRepository;
     private final JewelryService jewelryService;
@@ -39,11 +68,55 @@ public class DataInitializer implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
 
     @Override
+    @Transactional
     public void run(String... args) {
-        createPermissionsIfNotExists();
-        createRolesIfNotExists();
-        createUsersIfNotExists();
+        createPermissions();
+        createRoles();
+        createUser("admin", "ADMIN");
+        createUser("manager", "MANAGER");
+        createUser("user", "USER");
+        createDemoCatalog();
+    }
 
+    private void createPermissions() {
+        PERMISSIONS.forEach((resource, operations) -> operations.forEach(operation -> {
+            if (!permissionRepository.existsByPermissionAndOperation(resource, operation)) {
+                permissionRepository.save(Permission.builder().permission(resource).operation(operation).build());
+                log.info("Создано право {}:{}", resource.toUpperCase(), operation.toUpperCase());
+            }
+        }));
+    }
+
+    // новая роль получает права по умолчанию; у существующей добавляются только недостающие
+    private void createRoles() {
+        List<Permission> all = permissionRepository.findAll();
+        ROLE_PERMISSIONS.forEach((title, authorities) -> {
+            Role role = roleRepository.findByTitle(title)
+                    .orElseGet(() -> {
+                        log.info("Создана роль {}", title);
+                        return Role.builder().title(title).build();
+                    });
+            all.stream()
+                    .filter(p -> authorities == null || authorities.contains(p.getAuthority()))
+                    .forEach(role.getPermissions()::add);
+            roleRepository.save(role);
+        });
+    }
+
+    private void createUser(String username, String roleTitle) {
+        if (userRepository.findByUsername(username).isPresent()) {
+            return;
+        }
+        Role role = roleRepository.findByTitle(roleTitle).orElseThrow();
+        userRepository.save(User.builder()
+                .username(username)
+                .password(passwordEncoder.encode(username))
+                .roles(new java.util.HashSet<>(Set.of(role)))
+                .build());
+        log.info("Создан пользователь {} с ролью {}", username, roleTitle);
+    }
+
+    private void createDemoCatalog() {
         if (categoryRepository.count() > 0) {
             return;
         }
@@ -64,76 +137,9 @@ public class DataInitializer implements CommandLineRunner {
                 MetalType.GOLD, 585, new BigDecimal("4.20"), new BigDecimal("50"), null,
                 new BigDecimal("32900"), 5));
 
-        try {
+        if (!userRepository.existsByEmail("anna@example.com")) {
             userService.register(new UserRequest("Иванова Анна", "anna@example.com", "+79990000001"));
-        } catch (Exception ignored) {
         }
-    }
-
-    private void createUsersIfNotExists() {
-        if (userRepository.findByUsername("admin").isPresent()) {
-            return;
-        }
-
-        Role roleAdmin = roleRepository.findByTitle("ADMIN").orElseThrow();
-        Role roleUser = roleRepository.findByTitle("USER").orElseThrow();
-        Role roleManager = roleRepository.findByTitle("MANAGER").orElseThrow();
-
-        User admin = User.builder()
-                .username("admin")
-                .password(passwordEncoder.encode("admin"))
-                .roles(Set.of(roleAdmin))
-                .build();
-        userRepository.save(admin);
-
-        User user = User.builder()
-                .username("user")
-                .password(passwordEncoder.encode("user"))
-                .roles(Set.of(roleUser))
-                .build();
-        userRepository.save(user);
-
-        User manager = User.builder()
-                .username("manager")
-                .password(passwordEncoder.encode("manager"))
-                .roles(Set.of(roleManager))
-                .build();
-        userRepository.save(manager);
-    }
-
-    private void createRolesIfNotExists() {
-        if (roleRepository.count() == 0) {
-            Role userRole = Role.builder().title("USER").build();
-            Role moderatorRole = Role.builder().title("MODERATOR").build();
-            Role managerRole = Role.builder().title("MANAGER").build();
-            Role adminRole = Role.builder().title("ADMIN").build();
-
-            roleRepository.save(userRole);
-            roleRepository.save(managerRole);
-            roleRepository.save(moderatorRole);
-            roleRepository.save(adminRole);
-
-            Permission jewelryRead = permissionRepository.findByPermissionAndOperation("jewelry", "read").orElseThrow();
-            Permission jewelryWrite = permissionRepository.findByPermissionAndOperation("jewelry", "write").orElseThrow();
-            Permission jewelryDelete = permissionRepository.findByPermissionAndOperation("jewelry", "delete").orElseThrow();
-
-            userRole.setPermissions(new HashSet<>(Set.of(jewelryRead)));
-            managerRole.setPermissions(new HashSet<>(Set.of(jewelryRead, jewelryWrite)));
-            adminRole.setPermissions(new HashSet<>(Set.of(jewelryRead, jewelryWrite, jewelryDelete)));
-
-            roleRepository.save(userRole);
-            roleRepository.save(managerRole);
-            roleRepository.save(adminRole);
-        }
-    }
-
-    private void createPermissionsIfNotExists() {
-        if (permissionRepository.count() == 0) {
-            permissionRepository.saveAll(List.of(
-                    Permission.builder().permission("jewelry").operation("read").build(),
-                    Permission.builder().permission("jewelry").operation("write").build(),
-                    Permission.builder().permission("jewelry").operation("delete").build()
-            ));
-        }
+        log.info("Создан демо-каталог: 3 категории, 4 изделия, 1 покупатель");
     }
 }
