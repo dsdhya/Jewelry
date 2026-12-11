@@ -46,6 +46,8 @@ logging:
   level:
     root: INFO
     ru.university.jewelry: INFO
+    # вызовы сервисов (аргументы, результат, время) - уровень DEBUG
+    ru.university.jewelry.aspect.LoggingAspect: DEBUG
 app:
   storage:
     root-dir: ${STORAGE_ROOT:./storage}

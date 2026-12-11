@@ -18,7 +18,9 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -49,11 +51,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             userDetails = userDetailsService.loadUserByUsername(username);
         } catch (UsernameNotFoundException e) {
+            log.warn("Access-токен принадлежит несуществующему пользователю {}", username);
             // пользователя удалили, а access-токен ещё не истёк: запрос пойдёт как анонимный -> 401
             filterChain.doFilter(request, response);
             return;
         }
         if (!userDetails.isEnabled()) {
+            log.warn("Запрос с токеном заблокированного пользователя {}", username);
             filterChain.doFilter(request, response);
             return;
         }
