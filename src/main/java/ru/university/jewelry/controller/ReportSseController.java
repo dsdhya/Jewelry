@@ -14,11 +14,13 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import ru.university.jewelry.dto.LowStockEvent;
 import ru.university.jewelry.dto.OrderCancelledEvent;
 import ru.university.jewelry.dto.ReportComplitedEvent;
 import ru.university.jewelry.util.SecurityUtils;
 
-// SSE-лента уведомлений: готовность фоновых отчётов (report-ready) и отмена заказов (order-cancelled)
+// SSE-лента уведомлений: готовность отчётов (report-ready), отмена заказов (order-cancelled),
+// остаток ниже порога (low-stock)
 @Slf4j
 @RestController
 @RequestMapping("/api/reports")
@@ -26,7 +28,7 @@ import ru.university.jewelry.util.SecurityUtils;
 public class ReportSseController {
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
-    @Operation(summary = "SSE-лента уведомлений (report-ready, order-cancelled)")
+    @Operation(summary = "SSE-лента уведомлений (report-ready, order-cancelled, low-stock)")
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter subscribe() {
         SseEmitter emitter = new SseEmitter(0L);
@@ -51,6 +53,11 @@ public class ReportSseController {
     public void onOrderCancelled(OrderCancelledEvent event) {
         log.info("Уведомление об отмене заказа id={} отправлено {} подписчикам", event.orderId(), emitters.size());
         send("order-cancelled", "order-" + event.orderId(), event);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onLowStock(LowStockEvent event) {
+        send("low-stock", "stock-" + event.jewelryId(), event);
     }
 
     private void send(String name, String id, Object data) {

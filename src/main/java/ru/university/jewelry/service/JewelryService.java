@@ -1,7 +1,9 @@
 package ru.university.jewelry.service;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import ru.university.jewelry.dto.JewelryFilter;
 import ru.university.jewelry.dto.JewelryRequest;
 import ru.university.jewelry.dto.JewelryResponse;
+import ru.university.jewelry.dto.LowStockEvent;
 import ru.university.jewelry.exception.BusinessException;
 import ru.university.jewelry.exception.NotFoundException;
 import ru.university.jewelry.model.Jewelry;
@@ -29,12 +32,18 @@ public class JewelryService {
     private final JewelryRepository repository;
     private final CategoryService categoryService;
     private final StorageService storageService;
+    private final ApplicationEventPublisher eventPublisher;
+
+    @Value("${app.stock.low-threshold:2}")
+    private int lowStockThreshold;
 
     @Cacheable("jewelry")
     public Page<JewelryResponse> findAll(JewelryFilter filter, Pageable pageable) {
         log.debug("Поиск изделий в БД: фильтр {}, страница {}", filter, pageable);
+        Integer lowStockMax = Boolean.TRUE.equals(filter.lowStock()) ? lowStockThreshold : null;
         return repository.findAll(JewelrySpecifications.withFilter(filter.categoryId(),
-                filter.metal(), filter.hallmark(), filter.size(), filter.minPrice(), filter.maxPrice()), pageable)
+                filter.metal(), filter.hallmark(), filter.size(), filter.minPrice(), filter.maxPrice(), lowStockMax),
+                pageable)
                 .map(this::toResponse);
     }
 
@@ -97,6 +106,13 @@ public class JewelryService {
         repository.save(jewelry);
         log.info("Остаток изделия id={} изменён на {}: теперь {} шт., статус {}",
                 jewelry.getId(), delta, jewelry.getStockQuantity(), jewelry.getStatus());
+        // списание опустило остаток до порога - предупреждаем (лог + SSE-событие low-stock)
+        if (delta < 0 && jewelry.getStockQuantity() <= lowStockThreshold) {
+            log.warn("Заканчивается изделие id={} арт.{}: осталось {} шт. (порог {})", jewelry.getId(),
+                    jewelry.getArticle(), jewelry.getStockQuantity(), lowStockThreshold);
+            eventPublisher.publishEvent(new LowStockEvent(jewelry.getId(), jewelry.getArticle(), jewelry.getName(),
+                    jewelry.getStockQuantity(), lowStockThreshold));
+        }
     }
 
     private void fillFromRequest(Jewelry jewelry, JewelryRequest request) {

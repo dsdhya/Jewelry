@@ -16,6 +16,18 @@ public class JewelrySpecifications {
             BigDecimal size,
             BigDecimal minPrice,
             BigDecimal maxPrice) {
+        return withFilter(categoryId, metal, hallmark, size, minPrice, maxPrice, null);
+    }
+
+    // lowStockMax != null - только заканчивающиеся изделия (остаток <= порога)
+    public static Specification<Jewelry> withFilter(
+            Long categoryId,
+            MetalType metal,
+            Integer hallmark,
+            BigDecimal size,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Integer lowStockMax) {
 
         Specification<Jewelry> spec = (root, query, cb) -> cb.notEqual(root.get("status"),
                 JewelryStatus.DISCONTINUED);
@@ -26,7 +38,12 @@ public class JewelrySpecifications {
                 hallmarkEquals(hallmark),
                 sizeEquals(size),
                 priceGreaterThanOrEquals(minPrice),
-                priceLessThanOrEquals(maxPrice));
+                priceLessThanOrEquals(maxPrice),
+                stockAtMost(lowStockMax));
+    }
+
+    private static Specification<Jewelry> stockAtMost(Integer max) {
+        return (root, query, cb) -> max == null ? null : cb.lessThanOrEqualTo(root.get("stockQuantity"), max);
     }
 
     private static Specification<Jewelry> categoryIdEquals(Long categoryId) {

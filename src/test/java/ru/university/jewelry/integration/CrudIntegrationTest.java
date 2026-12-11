@@ -41,6 +41,7 @@ import tools.jackson.databind.ObjectMapper;
 })
 @ActiveProfiles("test")
 @Transactional
+@org.springframework.test.context.event.RecordApplicationEvents
 class CrudIntegrationTest {
 
     private static final String[] ADMIN_AUTHORITIES = {
@@ -328,6 +329,40 @@ class CrudIntegrationTest {
 
         mockMvc.perform(get("/api/analytics/stock-forecast").param("days", "0"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Autowired
+    private org.springframework.test.context.event.ApplicationEvents events;
+
+    @Test
+    @DisplayName("Остаток ниже порога: фильтр lowStock=true и событие low-stock")
+    void lowStockFilterAndEvent() throws Exception {
+        Category category = categoryRepository.save(Category.builder().name("Колье").build());
+        Jewelry few = jewelryRepository.save(sampleJewelry(category, "N-585-5001", 3));
+        jewelryRepository.save(sampleJewelry(category, "N-585-5002", 10));
+        long userId = idOf(mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Покупатель\",\"email\":\"low@example.com\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        mockMvc.perform(get("/api/jewelry").param("lowStock", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // заказ 2 из 3 -> остаток 1 (порог 2)
+        mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + userId + ",\"deliveryAddress\":\"Казань\","
+                                + "\"items\":[{\"jewelryId\":" + few.getId() + ",\"quantity\":2}]}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/jewelry").param("lowStock", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].article").value("N-585-5001"));
+
+        assertThat(events.stream(ru.university.jewelry.dto.LowStockEvent.class))
+                .anyMatch(e -> e.jewelryId().equals(few.getId()) && e.stockQuantity() == 1);
     }
 
     private Jewelry sampleJewelry(Category category, String article, int stock) {

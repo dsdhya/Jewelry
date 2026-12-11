@@ -93,7 +93,7 @@ class JewelryControllerTest {
     @DisplayName("getAll: должен вызывать service.findAll и возвращать страницу")
     void getAll_ShouldReturnPageFromService() {
         Pageable pageable = PageRequest.of(0, 10);
-        JewelryFilter filter = new JewelryFilter(1L, MetalType.GOLD, 585, null, null, null);
+        JewelryFilter filter = new JewelryFilter(1L, MetalType.GOLD, 585, null, null, null, null);
         Page<JewelryResponse> expectedPage = new PageImpl<>(List.of(sampleResponse));
 
         when(service.findAll(filter, pageable)).thenReturn(expectedPage);

@@ -55,6 +55,9 @@ public class JewelryServiceTest {
     @Mock
     private StorageService storageService;
 
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private JewelryService service;
 
@@ -104,7 +107,7 @@ public class JewelryServiceTest {
     void findAll_ShouldReturnPageOfJewelryResponse() {
         Pageable pageable = PageRequest.of(0, 10);
         Page<Jewelry> jewelryPage = new PageImpl<>(List.of(jewelry), pageable, 1);
-        JewelryFilter filter = new JewelryFilter(1L, MetalType.GOLD, 585, null, null, null);
+        JewelryFilter filter = new JewelryFilter(1L, MetalType.GOLD, 585, null, null, null, null);
 
         when(repository.findAll(ArgumentMatchers.<Specification<Jewelry>>any(), eq(pageable)))
                 .thenReturn(jewelryPage);
