@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -137,6 +138,63 @@ class JewelryApplicationTests {
 
         // без входа: 401
         mockMvc.perform(get("/api/jewelry")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cartFlow_AddUpdateRemoveCheckout() throws Exception {
+        Cookie user = loginAs("user");
+
+        mockMvc.perform(get("/api/cart").cookie(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalQuantity").value(0));
+
+        // id=2 - «Кольцо с фианитами», 10 шт. на складе
+        mockMvc.perform(post("/api/cart/items").cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jewelryId\":2,\"quantity\":1}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/cart/items").cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jewelryId\":2,\"quantity\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].quantity").value(3))
+                .andExpect(jsonPath("$.totalAmount").value(7470.0));
+
+        // больше, чем есть на складе
+        mockMvc.perform(put("/api/cart/items/2").cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":50}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/api/cart/items/2").cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalQuantity").value(2));
+
+        mockMvc.perform(post("/api/cart/items").cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jewelryId\":4,\"quantity\":1}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/cart/items/4").cookie(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
+
+        mockMvc.perform(post("/api/cart/checkout").cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deliveryAddress\":\"Казань, ул. Кремлёвская, 18\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NEW"))
+                .andExpect(jsonPath("$.items[0].quantity").value(2));
+
+        // после оформления корзина пуста, повторно оформить нельзя
+        mockMvc.perform(get("/api/cart").cookie(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalQuantity").value(0));
+        mockMvc.perform(post("/api/cart/checkout").cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deliveryAddress\":\"Казань\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -19,6 +19,7 @@ import ru.university.jewelry.exception.BusinessException;
 import ru.university.jewelry.exception.NotFoundException;
 import ru.university.jewelry.model.Role;
 import ru.university.jewelry.model.User;
+import ru.university.jewelry.repository.CartRepository;
 import ru.university.jewelry.repository.OrderRepository;
 import ru.university.jewelry.repository.RoleRepository;
 import ru.university.jewelry.repository.TokenRepository;
@@ -36,6 +37,7 @@ public class UserService {
     private final RoleRepository roleRepository;
     private final TokenRepository tokenRepository;
     private final OrderRepository orderRepository;
+    private final CartRepository cartRepository;
     private final PasswordEncoder passwordEncoder;
 
     // регистрация покупателя: логин = email, роль USER
@@ -101,6 +103,7 @@ public class UserService {
                     + ": у него есть заказы. Заблокируйте его (enabled=false)");
         }
         tokenRepository.deleteByUser(user);
+        cartRepository.deleteByUserId(id);
         userRepository.delete(user);
         log.info("Пользователь id={} ({}) удалён", id, user.getUsername());
     }
