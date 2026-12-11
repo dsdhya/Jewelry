@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 import ru.university.jewelry.api.ReportApi;
 import ru.university.jewelry.dto.SalesReportDTO;
+import ru.university.jewelry.exception.BusinessException;
 import ru.university.jewelry.service.ReportService;
 
 @RestController
@@ -28,14 +29,21 @@ public class ReportController implements ReportApi {
 
     @Override
     @PreAuthorize("hasAuthority('REPORT:READ')")
-    public ResponseEntity<byte[]> exportSales(LocalDate from, LocalDate to) {
-        byte[] csv = service.exportSalesCsv(from, to);
-        String fileName = "sales-report_" + LocalDate.now() + ".csv";
+    public ResponseEntity<byte[]> exportSales(LocalDate from, LocalDate to, String format) {
+        boolean csv = "csv".equalsIgnoreCase(format);
+        if (!csv && !"xlsx".equalsIgnoreCase(format)) {
+            throw new BusinessException("Неизвестный формат " + format + ": допустимо xlsx или csv");
+        }
+        byte[] file = csv ? service.exportSalesCsv(from, to) : service.exportSalesXlsx(from, to);
+        String fileName = "sales-report_" + LocalDate.now() + (csv ? ".csv" : ".xlsx");
+        MediaType type = csv
+                ? new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8)
+                : MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(fileName).build().toString())
-                .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
-                .contentLength(csv.length)
-                .body(csv);
+                .contentType(type)
+                .contentLength(file.length)
+                .body(file);
     }
 }

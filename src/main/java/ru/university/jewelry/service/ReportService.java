@@ -24,6 +24,7 @@ import ru.university.jewelry.model.Order;
 import ru.university.jewelry.model.OrderItem;
 import ru.university.jewelry.model.OrderStatus;
 import ru.university.jewelry.model.User;
+import ru.university.jewelry.report.SalesExcelExporter;
 import ru.university.jewelry.repository.OrderRepository;
 
 @Slf4j
@@ -38,6 +39,12 @@ public class ReportService {
     private static final String SEP = ";";
 
     private final OrderRepository orderRepository;
+    private final SalesExcelExporter excelExporter;
+
+    // экспорт отчёта в Excel: сводка, диаграмма по металлам, тепловая карта категорий по месяцам, заказы
+    public byte[] exportSalesXlsx(LocalDate from, LocalDate to) {
+        return excelExporter.export(sales(from, to), soldOrders(from, to));
+    }
 
     // в продажи попадают оплаченные, отправленные и доставленные заказы
     public SalesReportDTO sales(LocalDate from, LocalDate to) {

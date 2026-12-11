@@ -22,10 +22,11 @@ public interface ReportApi {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to);
 
-    @Operation(summary = "Экспорт отчёта по продажам в CSV (открывается в Excel)",
-            description = "В Swagger после Execute появится ссылка Download file")
+    @Operation(summary = "Экспорт отчёта по продажам: xlsx (график, тепловая карта) или csv",
+            description = "format=xlsx (по умолчанию) или csv. В Swagger после Execute появится ссылка Download file")
     @GetMapping("/sales/export")
     ResponseEntity<byte[]> exportSales(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "xlsx") String format);
 }

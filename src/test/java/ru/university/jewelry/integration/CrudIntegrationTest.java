@@ -239,7 +239,7 @@ class CrudIntegrationTest {
                     .andExpect(status().isOk());
         }
 
-        var response = mockMvc.perform(get("/api/reports/sales/export"))
+        var response = mockMvc.perform(get("/api/reports/sales/export").param("format", "csv"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse();
 
@@ -250,6 +250,27 @@ class CrudIntegrationTest {
                 .contains("Выручка, руб.;10000,00")
                 .contains("Сидорова Мария")
                 .contains("GOLD;10000,00");
+
+        // xlsx (формат по умолчанию): 4 листа, тепловая карта и заказ в списке
+        var xlsx = mockMvc.perform(get("/api/reports/sales/export"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse();
+        assertThat(xlsx.getHeader("Content-Disposition")).contains(".xlsx");
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new java.io.ByteArrayInputStream(xlsx.getContentAsByteArray()))) {
+            assertThat(workbook.getNumberOfSheets()).isEqualTo(4);
+            assertThat(workbook.getSheet("Сводка").getRow(4).getCell(1).getNumericCellValue()).isEqualTo(1.0);
+            assertThat(workbook.getSheet("Тепловая карта").getRow(3).getCell(0).getStringCellValue())
+                    .isEqualTo("Подвески");
+            assertThat(workbook.getSheet("Тепловая карта").getSheetConditionalFormatting()
+                    .getNumConditionalFormattings()).isEqualTo(1);
+            assertThat(workbook.getSheet("По металлам").getDrawingPatriarch().getCharts()).hasSize(1);
+            assertThat(workbook.getSheet("Заказы").getRow(1).getCell(2).getStringCellValue())
+                    .isEqualTo("Сидорова Мария");
+        }
+
+        mockMvc.perform(get("/api/reports/sales/export").param("format", "pdf"))
+                .andExpect(status().isBadRequest());
     }
 
     private Jewelry sampleJewelry(Category category, String article, int stock) {
