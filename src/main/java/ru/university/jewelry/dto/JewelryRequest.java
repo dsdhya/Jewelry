@@ -7,7 +7,9 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import ru.university.jewelry.model.MetalType;
+import ru.university.jewelry.validation.ValidHallmark;
 
+@ValidHallmark
 public record JewelryRequest(
         @NotBlank(message = "Артикул не может быть пустым") String article,
         @NotBlank(message = "Название не может быть пустым") String name,

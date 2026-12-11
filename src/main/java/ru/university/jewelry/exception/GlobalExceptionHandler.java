@@ -29,9 +29,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException e) {
-        List<String> messages = e.getBindingResult().getFieldErrors().stream()
+        List<String> messages = new java.util.ArrayList<>(e.getBindingResult().getFieldErrors().stream()
                 .map(err -> err.getField() + ": " + err.getDefaultMessage())
-                .toList();
+                .toList());
+        // ошибки уровня класса (например, кастомных аннотаций без привязки к полю)
+        e.getBindingResult().getGlobalErrors().forEach(err -> messages.add(err.getDefaultMessage()));
         return build(HttpStatus.BAD_REQUEST, messages);
     }
 

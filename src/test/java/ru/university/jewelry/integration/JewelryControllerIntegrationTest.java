@@ -145,6 +145,31 @@ class JewelryControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("POST /api/jewelry: кастомная валидация @ValidHallmark - серебро 585 -> 400")
+    void create_WhenHallmarkInvalidForMetal_ShouldReturn400() throws Exception {
+        JewelryRequest request = new JewelryRequest(
+                "R-925-0009",
+                "Серебряное кольцо",
+                1L,
+                MetalType.SILVER,
+                585,
+                new BigDecimal("2.00"),
+                null,
+                null,
+                new BigDecimal("3000.00"),
+                1);
+
+        mockMvc.perform(post(BASE_URL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.messages[0]").value(org.hamcrest.Matchers.startsWith("hallmark:")));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
     @DisplayName("GET /api/jewelry: должен корректно парсить параметры фильтрации и пагинации")
     void getAll_ShouldPassFiltersToService() throws Exception {
         JewelryResponse item = sampleResponse(1L, "Кольцо золотое");
