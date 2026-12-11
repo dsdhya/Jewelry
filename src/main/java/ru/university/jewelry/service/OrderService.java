@@ -6,12 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ru.university.jewelry.dto.CreateOrderRequest;
+import ru.university.jewelry.dto.OrderCancelledEvent;
 import ru.university.jewelry.dto.OrderItemRequest;
 import ru.university.jewelry.dto.OrderItemResponse;
 import ru.university.jewelry.dto.OrderResponse;
@@ -24,6 +27,7 @@ import ru.university.jewelry.model.Order;
 import ru.university.jewelry.model.OrderItem;
 import ru.university.jewelry.model.OrderStatus;
 import ru.university.jewelry.repository.OrderRepository;
+import ru.university.jewelry.util.SecurityUtils;
 
 @Slf4j
 @Service
@@ -39,6 +43,7 @@ public class OrderService {
     private final OrderRepository repository;
     private final UserService userService;
     private final JewelryService jewelryService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // оформление заказа: проверяем остатки, списываем склад, фиксируем цены
     public OrderResponse create(CreateOrderRequest request) {
@@ -104,6 +109,10 @@ public class OrderService {
 
     // правило: статусы меняются только по цепочке NEW -> CONFIRMED -> PAID -> SHIPPED -> DELIVERED
     public OrderResponse changeStatus(Long id, OrderStatus newStatus) {
+        // отмена через смену статуса идёт по той же логике, что и POST /orders/{id}/cancel
+        if (newStatus == OrderStatus.CANCELLED) {
+            return cancel(id, "Отмена через смену статуса");
+        }
         Order order = getEntity(id);
         OrderStatus current = order.getStatus();
         if (!current.canChangeTo(newStatus)) {
@@ -111,13 +120,60 @@ public class OrderService {
             throw new BusinessException("Нельзя перевести заказ из " + current + " в " + newStatus
                     + ". Допустимо: " + current.nextAllowed());
         }
-        // при отмене и возврате изделия возвращаются на склад
-        if (newStatus == OrderStatus.CANCELLED || newStatus == OrderStatus.RETURNED) {
+        // при возврате изделия возвращаются на склад
+        if (newStatus == OrderStatus.RETURNED) {
             order.getItems().forEach(i -> jewelryService.changeStock(i.getJewelry(), i.getQuantity()));
+            order.setRefundAmount(order.getTotalAmount());
         }
         order.setStatus(newStatus);
         log.info("Статус заказа id={} изменён: {} -> {}", id, current, newStatus);
         return toResponse(repository.save(order));
+    }
+
+    // полноценная отмена заказа:
+    //  - доступна до отправки (NEW, CONFIRMED, PAID); после отправки - только возврат (RETURNED)
+    //  - покупатель может отменить только свой заказ, менеджер/админ (ORDER:DELETE) - любой
+    //  - все позиции возвращаются на склад
+    //  - сохраняются причина, время и автор отмены
+    //  - если заказ уже оплачен - фиксируется сумма к возврату
+    //  - публикуется событие OrderCancelledEvent (уведомление в SSE-ленту)
+    public OrderResponse cancel(Long id, String reason) {
+        Order order = getEntity(id);
+        String username = SecurityUtils.currentUsername();
+
+        if (!SecurityUtils.hasAuthority("ORDER:DELETE") && !order.getUser().getUsername().equals(username)) {
+            log.warn("Пользователь {} пытался отменить чужой заказ id={}", username, id);
+            throw new AccessDeniedException("Можно отменить только свой заказ");
+        }
+        OrderStatus current = order.getStatus();
+        if (current == OrderStatus.CANCELLED) {
+            throw new BusinessException("Заказ id=" + id + " уже отменён " + order.getCancelledAt());
+        }
+        if (!current.canChangeTo(OrderStatus.CANCELLED)) {
+            log.warn("Отмена заказа id={} невозможна в статусе {}", id, current);
+            throw new BusinessException("Заказ в статусе " + current + " нельзя отменить"
+                    + (current == OrderStatus.SHIPPED || current == OrderStatus.DELIVERED
+                            ? ": заказ уже отправлен, оформите возврат после доставки"
+                            : ""));
+        }
+
+        order.getItems().forEach(i -> jewelryService.changeStock(i.getJewelry(), i.getQuantity()));
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelReason(reason);
+        order.setCancelledAt(LocalDateTime.now());
+        order.setCancelledBy(username);
+        if (current == OrderStatus.PAID) {
+            order.setRefundAmount(order.getTotalAmount());
+            log.info("Заказ id={} был оплачен: оформлен возврат {} руб. покупателю id={}", id,
+                    order.getTotalAmount(), order.getUser().getId());
+        }
+        Order saved = repository.save(order);
+        log.info("Заказ id={} отменён пользователем {} (был статус {}), причина: {}. Позиции возвращены на склад",
+                id, username, current, reason);
+
+        eventPublisher.publishEvent(new OrderCancelledEvent(saved.getId(), saved.getUser().getId(), reason, username,
+                saved.getRefundAmount(), saved.getCancelledAt()));
+        return toResponse(saved);
     }
 
     public void delete(Long id) {
@@ -160,6 +216,10 @@ public class OrderService {
                 order.getTotalAmount(),
                 order.getDeliveryAddress(),
                 order.getStatus(),
-                order.getCreatedAt());
+                order.getCreatedAt(),
+                order.getCancelReason(),
+                order.getCancelledAt(),
+                order.getCancelledBy(),
+                order.getRefundAmount());
     }
 }

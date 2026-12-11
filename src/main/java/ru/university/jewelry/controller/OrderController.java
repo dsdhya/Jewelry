@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import lombok.RequiredArgsConstructor;
 import ru.university.jewelry.api.OrderApi;
+import ru.university.jewelry.dto.CancelOrderRequest;
 import ru.university.jewelry.dto.ChangeOrderStatusRequest;
 import ru.university.jewelry.dto.CreateOrderRequest;
 import ru.university.jewelry.dto.OrderResponse;
@@ -54,6 +55,12 @@ public class OrderController implements OrderApi {
     @PreAuthorize("hasAuthority('ORDER:WRITE')")
     public OrderResponse changeStatus(Long id, ChangeOrderStatusRequest request) {
         return service.changeStatus(id, request.status());
+    }
+
+    @Override
+    @PreAuthorize("hasAuthority('ORDER:WRITE')")
+    public OrderResponse cancel(Long id, CancelOrderRequest request) {
+        return service.cancel(id, request.reason());
     }
 
     @Override

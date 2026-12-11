@@ -59,4 +59,16 @@ public class Order {
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
+
+    // --- отмена заказа ---
+    @Column(length = 500)
+    private String cancelReason;
+
+    private LocalDateTime cancelledAt;
+
+    // кто отменил (логин пользователя)
+    private String cancelledBy;
+
+    // сумма к возврату покупателю, если отменён уже оплаченный заказ
+    private BigDecimal refundAmount;
 }

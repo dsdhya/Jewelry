@@ -13,5 +13,9 @@ public record OrderResponse(
         BigDecimal totalAmount,
         String deliveryAddress,
         OrderStatus status,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        String cancelReason,
+        LocalDateTime cancelledAt,
+        String cancelledBy,
+        BigDecimal refundAmount) {
 }

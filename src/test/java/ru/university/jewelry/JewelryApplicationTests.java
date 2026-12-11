@@ -197,6 +197,100 @@ class JewelryApplicationTests {
                 .andExpect(status().isBadRequest());
     }
 
+    private long checkoutOne(Cookie cookie, long jewelryId) throws Exception {
+        mockMvc.perform(post("/api/cart/items").cookie(cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jewelryId\":" + jewelryId + ",\"quantity\":1}"))
+                .andExpect(status().isOk());
+        String json = mockMvc.perform(post("/api/cart/checkout").cookie(cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deliveryAddress\":\"Казань\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return Long.parseLong(json.replaceAll("^\\{\"id\":(\\d+).*$", "$1"));
+    }
+
+    private void setStatus(Cookie cookie, long orderId, String status) throws Exception {
+        mockMvc.perform(put("/api/orders/{id}/status", orderId).cookie(cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"" + status + "\"}"))
+                .andExpect(status().isOk());
+    }
+
+    private int stockOf(Cookie cookie, long jewelryId) throws Exception {
+        String json = mockMvc.perform(get("/api/jewelry/{id}", jewelryId).cookie(cookie))
+                .andReturn().getResponse().getContentAsString();
+        return Integer.parseInt(json.replaceAll("^.*\"stockQuantity\":(\\d+).*$", "$1"));
+    }
+
+    @Test
+    void orderCancellation_Full() throws Exception {
+        Cookie user = loginAs("user");
+        Cookie admin = loginAs("admin");
+        // id=3 - «Серьги с сапфирами»
+        int stockBefore = stockOf(admin, 3);
+
+        // 1. покупатель отменяет свой новый заказ: товар возвращается, сохраняются причина и автор
+        long first = checkoutOne(user, 3);
+        mockMvc.perform(post("/api/orders/{id}/cancel", first).cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Передумал\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelReason").value("Передумал"))
+                .andExpect(jsonPath("$.cancelledBy").value("user"))
+                .andExpect(jsonPath("$.cancelledAt").isNotEmpty())
+                .andExpect(jsonPath("$.refundAmount").doesNotExist());
+        assertThat(stockOf(admin, 3)).isEqualTo(stockBefore);
+
+        // повторная отмена и отмена без причины - 400
+        mockMvc.perform(post("/api/orders/{id}/cancel", first).cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"ещё раз\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/orders/{id}/cancel", first).cookie(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"\"}"))
+                .andExpect(status().isBadRequest());
+
+        // 2. отмена оплаченного заказа администратором: фиксируется сумма к возврату
+        long paid = checkoutOne(user, 3);
+        setStatus(admin, paid, "CONFIRMED");
+        setStatus(admin, paid, "PAID");
+        mockMvc.perform(post("/api/orders/{id}/cancel", paid).cookie(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Нет в наличии нужного размера\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelledBy").value("admin"))
+                .andExpect(jsonPath("$.refundAmount").value(78500.0));
+        assertThat(stockOf(admin, 3)).isEqualTo(stockBefore);
+
+        // 3. чужой заказ обычный покупатель отменить не может
+        long foreign = checkoutOne(user, 3);
+        mockMvc.perform(post("/api/users").cookie(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Другой Покупатель\",\"email\":\"other@example.com\"}"))
+                .andExpect(status().isOk());
+        Cookie other = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"other@example.com\",\"password\":\"user\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("access_token");
+        mockMvc.perform(post("/api/orders/{id}/cancel", foreign).cookie(other)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"чужой\"}"))
+                .andExpect(status().isForbidden());
+
+        // 4. отправленный заказ отменить нельзя (только возврат после доставки)
+        setStatus(admin, foreign, "CONFIRMED");
+        setStatus(admin, foreign, "PAID");
+        setStatus(admin, foreign, "SHIPPED");
+        mockMvc.perform(post("/api/orders/{id}/cancel", foreign).cookie(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"поздно\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void loginWithWrongPassword_ShouldReturn401() throws Exception {
         mockMvc.perform(post("/api/auth/login")
