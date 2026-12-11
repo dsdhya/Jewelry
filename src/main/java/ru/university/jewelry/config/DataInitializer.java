@@ -44,7 +44,7 @@ public class DataInitializer implements CommandLineRunner {
     static {
         PERMISSIONS.put("jewelry", List.of("read", "write", "delete"));
         PERMISSIONS.put("category", List.of("read", "write", "delete"));
-        PERMISSIONS.put("order", List.of("read", "write", "delete"));
+        PERMISSIONS.put("order", List.of("read", "write", "delete", "manage"));
         PERMISSIONS.put("user", List.of("read", "write", "delete"));
         PERMISSIONS.put("role", List.of("read", "write", "delete"));
         PERMISSIONS.put("report", List.of("read"));
@@ -56,7 +56,7 @@ public class DataInitializer implements CommandLineRunner {
                 "JEWELRY:READ", "JEWELRY:WRITE", "CATEGORY:READ", "CATEGORY:WRITE", "ORDER:READ"));
         ROLE_PERMISSIONS.put("MANAGER", Set.of(
                 "JEWELRY:READ", "JEWELRY:WRITE", "CATEGORY:READ", "CATEGORY:WRITE",
-                "ORDER:READ", "ORDER:WRITE", "ORDER:DELETE", "USER:READ", "REPORT:READ",
+                "ORDER:READ", "ORDER:WRITE", "ORDER:DELETE", "ORDER:MANAGE", "USER:READ", "REPORT:READ",
                 "CART:READ", "CART:WRITE"));
         ROLE_PERMISSIONS.put("ADMIN", null); // null = все права
     }

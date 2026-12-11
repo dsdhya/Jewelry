@@ -1,7 +1,14 @@
 package ru.university.jewelry.api;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,6 +27,7 @@ import ru.university.jewelry.dto.ChangeOrderStatusRequest;
 import ru.university.jewelry.dto.CreateOrderRequest;
 import ru.university.jewelry.dto.OrderResponse;
 import ru.university.jewelry.dto.UpdateOrderRequest;
+import ru.university.jewelry.model.OrderStatus;
 
 @RequestMapping("/api")
 @Tag(name = "Заказы")
@@ -28,15 +37,20 @@ public interface OrderApi {
     @PostMapping("/orders")
     OrderResponse create(@RequestBody @Valid CreateOrderRequest request);
 
-    @Operation(summary = "Все заказы (новые сверху)")
+    @Operation(summary = "Все заказы с фильтрами (статус, покупатель, период) и пагинацией (page, pageSize)")
     @GetMapping("/orders")
-    List<OrderResponse> getAll();
+    Page<OrderResponse> getAll(
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable);
 
-    @Operation(summary = "Заказ по id")
+    @Operation(summary = "Заказ по id (покупатель - только свой)")
     @GetMapping("/orders/{id}")
     OrderResponse get(@PathVariable Long id);
 
-    @Operation(summary = "История заказов покупателя")
+    @Operation(summary = "История заказов покупателя (покупатель - только свои)")
     @GetMapping("/users/{userId}/orders")
     List<OrderResponse> getByUser(@PathVariable Long userId);
 

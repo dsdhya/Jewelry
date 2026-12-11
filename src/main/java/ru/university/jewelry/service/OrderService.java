@@ -1,12 +1,15 @@
 package ru.university.jewelry.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +29,8 @@ import ru.university.jewelry.model.JewelryStatus;
 import ru.university.jewelry.model.Order;
 import ru.university.jewelry.model.OrderItem;
 import ru.university.jewelry.model.OrderStatus;
+import ru.university.jewelry.model.User;
+import ru.university.jewelry.repository.spec.OrderSpecifications;
 import ru.university.jewelry.repository.OrderRepository;
 import ru.university.jewelry.util.SecurityUtils;
 
@@ -45,8 +50,15 @@ public class OrderService {
     private final JewelryService jewelryService;
     private final ApplicationEventPublisher eventPublisher;
 
-    // оформление заказа: проверяем остатки, списываем склад, фиксируем цены
+    // оформление заказа: проверяем остатки, списываем склад, фиксируем цены.
+    // покупатель оформляет заказ только на себя, менеджер (ORDER:MANAGE) - на любого покупателя
     public OrderResponse create(CreateOrderRequest request) {
+        User owner = userService.getEntity(request.userId());
+        if (!canManage() && !owner.getUsername().equals(SecurityUtils.currentUsername())) {
+            log.warn("Пользователь {} пытался оформить заказ на чужого покупателя id={}",
+                    SecurityUtils.currentUsername(), request.userId());
+            throw new AccessDeniedException("Можно оформить заказ только на себя");
+        }
         List<OrderItem> items = new ArrayList<>();
         for (OrderItemRequest itemRequest : request.items()) {
             Jewelry jewelry = jewelryService.getEntity(itemRequest.jewelryId());
@@ -67,7 +79,7 @@ public class OrderService {
         items.forEach(i -> jewelryService.changeStock(i.getJewelry(), -i.getQuantity()));
 
         Order order = Order.builder()
-                .user(userService.getEntity(request.userId()))
+                .user(owner)
                 .items(items)
                 .totalAmount(total(items))
                 .deliveryAddress(request.deliveryAddress())
@@ -80,24 +92,32 @@ public class OrderService {
         return toResponse(saved);
     }
 
+    // список всех заказов с фильтрами и пагинацией (для менеджера)
     @Transactional(readOnly = true)
-    public List<OrderResponse> findAll() {
-        return repository.findAllByOrderByCreatedAtDesc().stream().map(this::toResponse).toList();
+    public Page<OrderResponse> findAll(OrderStatus status, Long userId, LocalDate from, LocalDate to, Pageable pageable) {
+        return repository.findAll(OrderSpecifications.withFilter(status, userId, from, to), pageable)
+                .map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
     public OrderResponse findById(Long id) {
-        return toResponse(getEntity(id));
+        Order order = getEntity(id);
+        checkAccess(order, "просмотр");
+        return toResponse(order);
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> findByUser(Long userId) {
-        userService.getEntity(userId);
+        User user = userService.getEntity(userId);
+        if (!canManage() && !user.getUsername().equals(SecurityUtils.currentUsername())) {
+            throw new AccessDeniedException("Можно смотреть только свои заказы");
+        }
         return repository.findByUserIdOrderByCreatedAtDesc(userId).stream().map(this::toResponse).toList();
     }
 
     public OrderResponse update(Long id, UpdateOrderRequest request) {
         Order order = getEntity(id);
+        checkAccess(order, "изменение");
         if (!EDITABLE.contains(order.getStatus())) {
             throw new BusinessException("Адрес можно изменить только у заказа в статусе " + EDITABLE
                     + ", текущий статус " + order.getStatus());
@@ -132,7 +152,7 @@ public class OrderService {
 
     // полноценная отмена заказа:
     //  - доступна до отправки (NEW, CONFIRMED, PAID); после отправки - только возврат (RETURNED)
-    //  - покупатель может отменить только свой заказ, менеджер/админ (ORDER:DELETE) - любой
+    //  - покупатель может отменить только свой заказ, менеджер/админ (ORDER:MANAGE) - любой
     //  - все позиции возвращаются на склад
     //  - сохраняются причина, время и автор отмены
     //  - если заказ уже оплачен - фиксируется сумма к возврату
@@ -141,10 +161,30 @@ public class OrderService {
         Order order = getEntity(id);
         String username = SecurityUtils.currentUsername();
 
-        if (!SecurityUtils.hasAuthority("ORDER:DELETE") && !order.getUser().getUsername().equals(username)) {
+        if (!canManage() && !order.getUser().getUsername().equals(username)) {
             log.warn("Пользователь {} пытался отменить чужой заказ id={}", username, id);
             throw new AccessDeniedException("Можно отменить только свой заказ");
         }
+        return toResponse(doCancel(order, reason, username));
+    }
+
+    // автоотмена неоплаченных заказов (NEW, CONFIRMED), оформленных раньше чем hours часов назад.
+    // вызывается планировщиком, отмена идёт по той же логике (возврат на склад, уведомление)
+    public int autoCancelUnpaid(int hours) {
+        LocalDateTime deadline = LocalDateTime.now().minusHours(hours);
+        List<Order> expired = repository.findByStatusInAndCreatedAtBefore(
+                List.of(OrderStatus.NEW, OrderStatus.CONFIRMED), deadline);
+        for (Order order : expired) {
+            doCancel(order, "Автоотмена: заказ не оплачен в течение " + hours + " ч.", "system");
+        }
+        if (!expired.isEmpty()) {
+            log.info("Автоотмена: отменено {} неоплаченных заказов старше {} ч.", expired.size(), hours);
+        }
+        return expired.size();
+    }
+
+    private Order doCancel(Order order, String reason, String username) {
+        Long id = order.getId();
         OrderStatus current = order.getStatus();
         if (current == OrderStatus.CANCELLED) {
             throw new BusinessException("Заказ id=" + id + " уже отменён " + order.getCancelledAt());
@@ -173,7 +213,20 @@ public class OrderService {
 
         eventPublisher.publishEvent(new OrderCancelledEvent(saved.getId(), saved.getUser().getId(), reason, username,
                 saved.getRefundAmount(), saved.getCancelledAt()));
-        return toResponse(saved);
+        return saved;
+    }
+
+    private boolean canManage() {
+        return SecurityUtils.hasAuthority("ORDER:MANAGE");
+    }
+
+    // владелец заказа или менеджер
+    private void checkAccess(Order order, String action) {
+        String username = SecurityUtils.currentUsername();
+        if (!canManage() && !order.getUser().getUsername().equals(username)) {
+            log.warn("Пользователь {}: отказано в доступе к чужому заказу id={} ({})", username, order.getId(), action);
+            throw new AccessDeniedException("Доступен только свой заказ");
+        }
     }
 
     public void delete(Long id) {

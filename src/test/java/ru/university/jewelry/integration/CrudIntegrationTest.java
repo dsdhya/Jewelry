@@ -47,7 +47,7 @@ class CrudIntegrationTest {
     private static final String[] ADMIN_AUTHORITIES = {
             "JEWELRY:READ", "JEWELRY:WRITE", "JEWELRY:DELETE",
             "CATEGORY:READ", "CATEGORY:WRITE", "CATEGORY:DELETE",
-            "ORDER:READ", "ORDER:WRITE", "ORDER:DELETE",
+            "ORDER:READ", "ORDER:WRITE", "ORDER:DELETE", "ORDER:MANAGE",
             "USER:READ", "USER:WRITE", "USER:DELETE",
             "ROLE:READ", "ROLE:WRITE", "ROLE:DELETE",
             "REPORT:READ" };
@@ -199,7 +199,8 @@ class CrudIntegrationTest {
         mockMvc.perform(get("/api/orders/{id}", orderId)).andExpect(status().isOk());
         JsonNode all = objectMapper.readTree(mockMvc.perform(get("/api/orders"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(all.size()).isEqualTo(1);
+        assertThat(all.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(all.get("content").size()).isEqualTo(1);
 
         mockMvc.perform(put("/api/orders/{id}", orderId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -363,6 +364,72 @@ class CrudIntegrationTest {
 
         assertThat(events.stream(ru.university.jewelry.dto.LowStockEvent.class))
                 .anyMatch(e -> e.jewelryId().equals(few.getId()) && e.stockQuantity() == 1);
+    }
+
+    @Test
+    @DisplayName("Заказы: пагинация, фильтрация и изоляция покупателя (ORDER:MANAGE)")
+    void ordersPaginationFilterAndOwnerAccess() throws Exception {
+        Category category = categoryRepository.save(Category.builder().name("Запонки").build());
+        Jewelry jewelry = jewelryRepository.save(sampleJewelry(category, "Z-585-6001", 10));
+
+        long buyer1Id = idOf(mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Покупатель 1\",\"email\":\"buyer1@example.com\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long buyer2Id = idOf(mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Покупатель 2\",\"email\":\"buyer2@example.com\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        long order1Id = idOf(mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + buyer1Id + ",\"deliveryAddress\":\"Казань, 1\","
+                                + "\"items\":[{\"jewelryId\":" + jewelry.getId() + ",\"quantity\":1}]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long order2Id = paidOrder(buyer2Id, jewelry.getId(), 1);
+
+        // фильтрация и пагинация для менеджера/админа
+        mockMvc.perform(get("/api/orders")
+                        .param("status", "NEW")
+                        .param("userId", String.valueOf(buyer1Id))
+                        .param("page", "0")
+                        .param("pageSize", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(order1Id));
+
+        var buyerAuth = user("buyer1@example.com").authorities(
+                new SimpleGrantedAuthority("ORDER:READ"),
+                new SimpleGrantedAuthority("ORDER:WRITE"));
+
+        // покупатель не может смотреть общий список и менять статусы
+        mockMvc.perform(get("/api/orders").with(buyerAuth)).andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/orders/{id}/status", order1Id).with(buyerAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CONFIRMED\"}"))
+                .andExpect(status().isForbidden());
+
+        // чужие заказы недоступны покупателю
+        mockMvc.perform(get("/api/orders/{id}", order2Id).with(buyerAuth)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/users/{userId}/orders", buyer2Id).with(buyerAuth)).andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/orders/{id}", order2Id).with(buyerAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deliveryAddress\":\"Чужой адрес\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/orders/{id}/cancel", order2Id).with(buyerAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Попытка чужой отмены\"}"))
+                .andExpect(status().isForbidden());
+
+        // свой заказ покупатель может просмотреть и отменить
+        mockMvc.perform(get("/api/orders/{id}", order1Id).with(buyerAuth)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/users/{userId}/orders", buyer1Id).with(buyerAuth)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/orders/{id}/cancel", order1Id).with(buyerAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Передумал\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
     }
 
     private Jewelry sampleJewelry(Category category, String article, int stock) {
