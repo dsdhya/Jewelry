@@ -1,6 +1,6 @@
-# Jewelry — интернет-магазин ювелирных изделий (REST API)
+# Jewelry — интернет-магазин ювелирных изделий (REST API + Web UI)
 
-Семестровый проект: серверное приложение на Java + Spring Boot. Вся работа с приложением идёт через Swagger UI.
+Семестровый проект: серверное приложение на Java + Spring Boot с REST API (Swagger UI) и веб-интерфейсом ([index.html](src/main/resources/static/index.html)).
 
 ## Стек
 
@@ -8,6 +8,7 @@
 - Spring Web MVC, Spring Data JPA (Hibernate), Spring Security
 - PostgreSQL (в тестах — H2 in-memory)
 - JWT (jjwt) в HttpOnly-cookies
+- Apache POI (`poi-ooxml` — экспорт отчётов в `.xlsx` с графиками и тепловой картой)
 - Caffeine (кэш), springdoc-openapi (Swagger)
 - JUnit 5, Mockito, MockMvc
 
@@ -22,15 +23,16 @@
    ```powershell
    $env:DB_USERNAME="postgres"; $env:DB_PASSWORD="ваш_пароль"
    ```
-   Также поддерживаются `DB_HOST`, `DB_PORT`, `DB_NAME`.
+   Также поддерживаются `DB_HOST`, `DB_PORT`, `DB_NAME`, `LOW_STOCK_THRESHOLD` (по умолчанию `2`), `UNPAID_CANCEL_HOURS` (по умолчанию `24`).
 3. Запустить:
    ```powershell
    .\mvnw.cmd spring-boot:run
    ```
-4. Открыть Swagger UI: http://localhost:8081/swagger-ui/index.html
+4. Открыть:
+   - Веб-интерфейс: http://localhost:8081/
+   - Swagger UI: http://localhost:8081/swagger-ui/index.html
 
-Таблицы создаются автоматически (`ddl-auto: update`), при первом запуске заполняются права, роли, пользователи и демо-каталог.
-Вместо этого можно восстановить готовую базу из дампа (см. ниже).
+Таблицы создаются автоматически (`ddl-auto: update`), при первом запуске идемпотентно заполняются права, роли, пользователи и демо-каталог (`DataInitializer`).
 
 ### Пользователи
 
@@ -40,7 +42,8 @@
 | `manager` | `manager` | `MANAGER` |
 | `user` | `user` | `USER` |
 
-Как войти в Swagger: `POST /api/auth/login` → `{"username":"admin","password":"admin"}`. Токены сохраняются в cookies браузера и дальше подставляются автоматически.
+Новые покупатели могут зарегистрироваться самостоятельно через `POST /api/auth/register` (им автоматически назначается роль `USER`) или через кнопку «Регистрация» в веб-интерфейсе.
+Вход в Swagger: `POST /api/auth/login` → `{"username":"admin","password":"admin"}`. Токены сохраняются в `HttpOnly`-cookies и дальше подставляются автоматически.
 
 ## Роли и права
 
@@ -56,11 +59,12 @@
 | `CATEGORY:DELETE` | | | | ✓ |
 | `ORDER:READ` | ✓ | ✓ | ✓ | ✓ |
 | `ORDER:WRITE` | ✓ | | ✓ | ✓ |
+| `ORDER:MANAGE` (список всех заказов, смена статусов, чужие заказы) | | | ✓ | ✓ |
 | `ORDER:DELETE` | | | ✓ | ✓ |
 | `USER:READ` | | | ✓ | ✓ |
 | `USER:WRITE`, `USER:DELETE` | | | | ✓ |
 | `ROLE:READ/WRITE/DELETE` (роли и права) | | | | ✓ |
-| `REPORT:READ` | | | ✓ | ✓ |
+| `REPORT:READ` (отчёты, экспорт, аналитика) | | | ✓ | ✓ |
 | `CART:READ`, `CART:WRITE` | ✓ | | ✓ | ✓ |
 
 Без входа — `401 Unauthorized`, без нужного права — `403 Forbidden`.
@@ -69,57 +73,38 @@
 
 | Раздел | Эндпоинты |
 |---|---|
-| Аутентификация | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/info`, `PUT /api/auth/change_password` |
-| Изделия | `GET /api/jewelry` (фильтры + пагинация), `GET /api/jewelry/{id}`, `POST /api/jewelry`, `PUT /api/jewelry/{id}`, `DELETE /api/jewelry/{id}` (снятие с продажи), `POST /api/jewelry/{id}/photo`, `POST /api/jewelry/import` (CSV) |
+| Аутентификация | `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/info` (включая `id`), `PUT /api/auth/change_password` |
+| Изделия | `GET /api/jewelry` (фильтры `categoryId`, `metal`, `hallmark`, `size`, `minPrice`, `maxPrice`, `lowStock=true` + пагинация `page`/`pageSize`), `GET /api/jewelry/{id}`, `POST /api/jewelry`, `PUT /api/jewelry/{id}`, `DELETE /api/jewelry/{id}` (снятие с продажи), `POST /api/jewelry/{id}/photo`, `DELETE /api/jewelry/{id}/photo`, `POST /api/jewelry/import` (CSV) |
 | Категории | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` на `/api/categories` |
-| Заказы | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`, `GET /api/users/{userId}/orders`, `PUT /api/orders/{id}` (адрес), `PUT /api/orders/{id}/status`, `POST /api/orders/{id}/cancel` (отмена), `DELETE /api/orders/{id}` |
+| Заказы | `POST /api/orders`, `GET /api/orders` (пагинация + фильтры `status`, `userId`, `from`, `to`, только `ORDER:MANAGE`), `GET /api/orders/{id}`, `GET /api/users/{userId}/orders`, `PUT /api/orders/{id}` (адрес), `PUT /api/orders/{id}/status` (`ORDER:MANAGE`), `POST /api/orders/{id}/cancel`, `DELETE /api/orders/{id}` |
 | Корзина | `GET /api/cart`, `POST /api/cart/items`, `PUT /api/cart/items/{jewelryId}`, `DELETE /api/cart/items/{jewelryId}`, `DELETE /api/cart`, `POST /api/cart/checkout`, `GET /api/users/{userId}/cart` |
-| Пользователи | `POST /api/users` (регистрация покупателя), `GET`, `GET /{id}`, `PUT /{id}` (контакты, блокировка, роли), `DELETE /{id}` |
+| Пользователи | `POST /api/users`, `GET`, `GET /{id}`, `PUT /{id}` (контакты, блокировка, роли), `DELETE /{id}` |
 | Роли | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` на `/api/roles` |
 | Права | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` на `/api/permissions` |
-| Отчёты | `GET /api/reports/sales` (JSON), `GET /api/reports/sales/export` (CSV-файл), `GET /api/reports/stream` (SSE: `report-ready`, `order-cancelled`) |
+| Аналитика | `GET /api/analytics/top-products`, `GET /api/analytics/abc` (ABC-анализ), `GET /api/analytics/stock-forecast?days=30` (прогноз остатков) |
+| Отчёты | `GET /api/reports/sales` (JSON), `GET /api/reports/sales/export?format=xlsx\|csv` (Excel с графиком и тепловой картой или CSV), `GET /api/reports/stream` (SSE: `report-ready`, `order-cancelled`, `low-stock`) |
 
-## Корзина
+## Веб-интерфейс (`http://localhost:8081/`)
 
-Сущности `Cart` (одна на пользователя) и `CartItem` (изделие + количество). Работает с корзиной текущего пользователя (по токену).
+- Авторизация с автообновлением токена по `refresh_token`, регистрация покупателя, выход.
+- Каталог с фильтрами (включая `Малый остаток`), пагинацией, добавлением/редактированием/снятием изделий (для `MANAGER`/`ADMIN`), загрузкой и удалением фото, импортом CSV.
+- Серверная корзина (`/api/cart`) с проверкой доступности позиций и оформлением заказа.
+- Заказы: покупатель видит и отменяет только свои заказы, менеджер/админ — все заказы с фильтрами по статусу/датам/покупателю и управлением статусами.
+- Вкладка «Отчёты и аналитика» (`REPORT:READ`): сводка по продажам, скачивание Excel (`.xlsx`) и CSV, Топ изделий, ABC-анализ, прогноз исчерпания остатков и SSE-лента событий (`report-ready`, `order-cancelled`, `low-stock`).
 
-- корзина создаётся при первом добавлении; повторное добавление того же изделия суммирует количество;
-- нельзя добавить больше, чем есть на складе, и снятое с продажи изделие;
-- товар в корзине не резервируется: склад списывается при `POST /api/cart/checkout`, после чего корзина очищается;
-- в ответе для каждой позиции есть флаг `available` (товар закончился или снят с продажи после добавления).
+## Корзина, отмена и автоотмена заказов
 
-## Отмена заказа
+- **Корзина:** сущности `Cart` и `CartItem`, привязанные к текущему пользователю. Склад списывается при `POST /api/cart/checkout`, после чего корзина очищается.
+- **Отмена заказа (`POST /api/orders/{id}/cancel`):** доступна в статусах `NEW`, `CONFIRMED`, `PAID`; возвращает позиции на склад, сохраняет `cancelReason`, `cancelledAt`, `cancelledBy`, для оплаченного заказа фиксирует `refundAmount` и публикует `OrderCancelledEvent` в SSE.
+- **Изоляция покупателей:** без права `ORDER:MANAGE` покупатель не может смотреть общий список `/api/orders`, менять статусы или обращаться к чужим заказам (`403 Forbidden`).
+- **Планировщик автоотмены (`UnpaidOrderScheduler`):** периодически отменяет неоплаченные заказы (`NEW`, `CONFIRMED`) старше `UNPAID_CANCEL_HOURS` часов с возвратом остатков на склад и записью `cancelledBy="system"`.
 
-`POST /api/orders/{id}/cancel` с телом `{"reason": "..."}`:
+## Аналитика и экспорт отчётов
 
-- доступна до отправки: `NEW`, `CONFIRMED`, `PAID`. После отправки — только возврат (`DELIVERED` → `RETURNED`);
-- покупатель может отменить только свой заказ (иначе 403), менеджер и администратор (`ORDER:DELETE`) — любой;
-- все позиции возвращаются на склад;
-- в заказе сохраняются `cancelReason`, `cancelledAt`, `cancelledBy`;
-- для оплаченного заказа фиксируется сумма к возврату `refundAmount`;
-- повторная отмена — 400;
-- после коммита в SSE-ленту `/api/reports/stream` уходит событие `order-cancelled`.
-
-Смена статуса на `CANCELLED` через `PUT /api/orders/{id}/status` идёт по той же логике.
-
-## Как выполнены требования
-
-| Требование | Реализация |
-|---|---|
-| MVC (Controller / Service / Repository) | пакеты `api` + `controller`, `service`, `repository` |
-| PostgreSQL | `application.yaml`, драйвер `org.postgresql`, `docker-compose.yml` |
-| Stateless + JWT в HttpOnly-cookie | `SecurityConfig` (`STATELESS`), `CookieUtil` (`httpOnly(true)`), `JwtAuthFilter` |
-| Access-токен не хранится на сервере | проверяется только по подписи и сроку (`JwtTokenProviderImpl.validateToken`) |
-| Refresh хранится только как хэш | `Token.tokenHash` = SHA-256 (`TokenHasher`); при `refresh` старый токен отзывается (ротация), при `logout` — все токены пользователя |
-| Экспорт отчётов | `GET /api/reports/sales/export` — CSV (сводка, выручка по металлам, список заказов), открывается в Excel |
-| Логи | `LoggingAspect` (AOP): каждый вызов контроллера (INFO: пользователь, аргументы, результат, время) и сервиса (DEBUG), пароли и токены маскируются; бизнес-логи `@Slf4j` во всех сервисах; `GlobalExceptionHandler` (4xx — WARN, 5xx — ERROR); `RequestLoggingInterceptor` (HTTP-запросы); `LoginLogger`, `JwtAuthFilter`, `JwtAuthEntryPoint` (безопасность); файл `logs/jewelry.log` |
-| Swagger | springdoc, `@Tag` / `@Operation` на всех эндпоинтах |
-| CRUD на все сущности | изделия, категории, заказы, корзина, пользователи, роли, права |
-| Кастомные исключения | `NotFoundException` (404), `BusinessException` (400), `InvalidFileException` (400), `UnauthorizedException` (401) + `GlobalExceptionHandler` |
-| Кастомная валидация | `@ValidHallmark` — проба допустима для металла (серебро 585 → 400), `@ValidPhone` — телефон `+7XXXXXXXXXX` / `8XXXXXXXXXX` (пакет `validation`) |
-| Уведомления | SSE-лента `GET /api/reports/stream`: событие `report-ready` (планировщик каждые 10 сек запускает фоновую генерацию отчёта, `@Async`) и `order-cancelled` (отмена заказа) |
-
-Дополнительно: загрузка фото изделий с проверкой сигнатуры файла (JPEG/PNG), импорт каталога из CSV (каждая строка в своей транзакции), кэш каталога (Caffeine).
+- **Excel (`.xlsx`):** `SalesExcelExporter` формирует книгу с 4 листами: `Сводка`, `По металлам` (столбчатая диаграмма), `Тепловая карта` (выручка по категориям и месяцам с условным форматированием) и `Заказы` (с автофильтром).
+- **Топ изделий (`/api/analytics/top-products`):** рейтинг по выручке из оплаченных/отправленных/доставленных заказов.
+- **ABC-анализ (`/api/analytics/abc`):** классификация изделий (`A` — первые 80% выручки, `B` — следующие 15%, `C` — оставшиеся 5% и без продаж).
+- **Прогноз остатков (`/api/analytics/stock-forecast?days=30`):** расчёт средней скорости продаж в день и прогнозируемого числа дней/даты исчерпания запаса.
 
 ## Тесты
 
@@ -131,17 +116,21 @@
 
 | Класс | Что проверяет |
 |---|---|
-| `JewelryServiceTest` | бизнес-логика каталога (Mockito) |
+| `JewelryServiceTest` | бизнес-логика каталога, загрузка и удаление фото, low-stock события (Mockito) |
 | `JewelryControllerTest` | контроллер изделий (Mockito) |
 | `JewelryControllerIntegrationTest` | HTTP-слой: маршруты, валидация, multipart (`@WebMvcTest`) |
-| `JewelryFullIntegrationTest` | полный цикл с БД и кэшем (`@SpringBootTest`) |
-| `CrudIntegrationTest` | CRUD категорий, прав, ролей, пользователей, заказов и экспорт CSV |
-| `JewelryApplicationTests` | вход, ротация и отзыв refresh-токена, хранение только хэша, ограничения по ролям, корзина, отмена заказа |
+| `JewelryFullIntegrationTest` | полный цикл каталога с БД и кэшем (`@SpringBootTest`) |
+| `CrudIntegrationTest` | CRUD категорий, прав, ролей, пользователей, заказов; экспорт CSV/Excel; аналитика; `lowStock`; пагинация/изоляция заказов; автоотмена неоплаченных |
+| `JewelryApplicationTests` | вход, саморегистрация, ротация и отзыв refresh-токена, фото (загрузка/удаление), ограничения по ролям, корзина, отмена заказа |
 | `CustomValidatorsTest` | `@ValidHallmark` и `@ValidPhone` |
 
-## Дамп базы
+## Дамп базы PostgreSQL
 
-Файл `db/jewelry_dump.sql` — дамп PostgreSQL с готовыми данными.
+Чтобы сохранить дамп после запуска и наполнения БД:
+```powershell
+New-Item -ItemType Directory -Force db
+pg_dump -U postgres -d jewelry -f db/jewelry_dump.sql
+```
 
 Восстановление:
 ```powershell
@@ -154,17 +143,17 @@ psql -U postgres -d jewelry -f db/jewelry_dump.sql
 ```
 src/main/java/ru/university/jewelry
 ├── api            интерфейсы REST API с аннотациями Swagger
-├── controller     реализация API, проверки прав
-├── service        бизнес-логика
-├── repository     Spring Data JPA (+ spec — фильтры каталога)
+├── controller     реализация API, проверки прав, SSE
+├── service        бизнес-логика (включая AnalyticsService, AuthService, CartService, OrderService)
+├── repository     Spring Data JPA (+ spec — фильтры каталога и заказов)
 ├── model          JPA-сущности
-├── dto            запросы и ответы
-├── validation     кастомные аннотации валидации
+├── dto            запросы, ответы и события
+├── validation     кастомные аннотации валидации (@ValidHallmark, @ValidPhone)
 ├── exception      исключения и глобальный обработчик
 ├── aspect         сквозное логирование (AOP)
 ├── jwt, util      JWT, cookies, хэширование токенов
-├── storage        сохранение фото
-├── report         импорт CSV
-├── scheduler, subcriber  фоновая генерация отчётов
+├── storage        сохранение и удаление фото
+├── report         импорт CSV и экспорт Excel (.xlsx)
+├── scheduler, subcriber  фоновая генерация отчётов и автоотмена неоплаченных заказов
 └── config         безопасность, кэш, async, логирование, начальные данные
 ```
